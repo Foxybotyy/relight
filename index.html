@@ -68,7 +68,8 @@ summary{cursor:pointer;color:#c9c6c0}
   <div class="slots" id="slots"></div>
   <p class="note" id="slotNote">Drop files anywhere, or click a slot. Showing the built-in demo.</p>
   <div class="btns" style="margin-top:10px">
-    <button class="btn" id="demoBtn">Load demo</button>
+    <button class="btn" id="caveBtn">Cave example</button>
+    <button class="btn" id="demoBtn">Macro pad demo</button>
     <button class="btn" id="saveBtn">Save PNG</button>
   </div>
 
@@ -86,6 +87,7 @@ summary{cursor:pointer;color:#c9c6c0}
   <div id="surfCtl"></div>
   <div class="checks">
     <label><input type="checkbox" id="flipGreen"> Flip normal green (DirectX map)</label>
+    <label><input type="checkbox" id="flipRed"> Flip normal red (left/right swapped)</label>
     <label><input type="checkbox" id="invDepth"> Invert depth (black = near)</label>
     <label><input type="checkbox" id="invGloss"> Invert gloss (it's a roughness map)</label>
   </div>
@@ -118,7 +120,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uBase,uAlbedo,uNormal,uDepth,uGloss;
-uniform bool uHasAlbedo,uHasNormal,uHasDepth,uHasGloss,uFlipGreen,uInvDepth,uInvGloss;
+uniform bool uHasAlbedo,uHasNormal,uHasDepth,uHasGloss,uFlipGreen,uFlipRed,uInvDepth,uInvGloss;
 uniform vec2 uTexel; uniform float uAspect;
 uniform vec3 uLight,uLightColor,uBg;
 uniform float uIntensity,uAmbient,uDepthScale,uSpec,uSoft,uShadow,uFalloff,uGlossBias;
@@ -132,6 +134,7 @@ vec3 normalAt(vec2 uv){
   if(uHasNormal){
     vec3 n=texture(uNormal,uv).rgb*2.0-1.0;
     if(uFlipGreen) n.y=-n.y;
+    if(uFlipRed) n.x=-n.x;
     return normalize(n);
   }
   if(uHasDepth){
@@ -258,8 +261,8 @@ function guessSlot(name){
   return null;
 }
 
-async function readImage(file){
-  const url=URL.createObjectURL(file);
+async function readImage(file){ return readUrl(URL.createObjectURL(file)); }
+async function readUrl(url){
   const img=new Image(); img.src=url; await img.decode();
   let src=img, w=img.naturalWidth, h=img.naturalHeight;
   const max=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -307,7 +310,7 @@ function refresh(){
     const bad=s.has&&k!=='base'&&Math.abs(s.w/s.h-ar)>0.02;
     s.el.classList.toggle('warn',bad); if(bad) warns.push(label);
   }
-  if(fromDemo) setNote('Showing the built-in demo. Drop your render and maps to replace it.');
+  if(fromDemo) setNote('Showing an example. Drop your own render and maps to replace it.');
   else if(!slots.base.has) setNote('Add your render to the first slot.',true);
   else if(warns.length) setNote(`${warns.join(', ')} ${warns.length>1?'have':'has'} a different shape from the render, so it won't line up.`,true);
   else if(!slots.normal.has&&!slots.depth.has) setNote('Add a normal or depth map to get real shading. With only the render, the light just brightens a patch.',true);
@@ -318,7 +321,8 @@ function refresh(){
 }
 
 /* ---------- controls ---------- */
-const P={height:.45,intensity:1.7,falloff:.5,ambient:.1,depth:.12,spec:1,glossBias:0,shadow:.85,soft:.12};
+const DEFAULTS={height:.45,intensity:1.7,falloff:.5,ambient:.1,depth:.12,spec:1,glossBias:0,shadow:.85,soft:.12};
+const P={...DEFAULTS};
 const defs={
   lightCtl:[['height','Height',.03,1.5,.01],['intensity','Intensity',0,5,.05],['falloff','Falloff',0,6,.05],['ambient','Ambient',0,1,.01]],
   surfCtl:[['depth','Depth',0,.5,.005],['spec','Specular',0,3,.05],['glossBias','Gloss shift',-.5,.5,.01]],
@@ -334,7 +338,7 @@ for(const [box,list] of Object.entries(defs)) for(const [k,label,min,max,step] o
   ranges[k]={r,show}; $('#'+box).append(row);
 }
 function setParam(k,v){ P[k]=v; ranges[k].r.value=v; ranges[k].show(); dirty=true; }
-for(const id of ['flipGreen','invDepth','invGloss','lightColor','bgColor']) $('#'+id).addEventListener('input',()=>dirty=true);
+for(const id of ['flipGreen','flipRed','invDepth','invGloss','lightColor','bgColor']) $('#'+id).addEventListener('input',()=>dirty=true);
 let view=0;
 $('#view').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
   view=+b.dataset.v; for(const x of $('#view').children) x.classList.toggle('on',x===b); dirty=true; });
@@ -381,7 +385,7 @@ function draw(){
   for(const k in unit){ gl.activeTexture(gl.TEXTURE0+unit[k]); gl.bindTexture(gl.TEXTURE_2D,slots[k].has?slots[k].tex:blank); gl.uniform1i(U[uName[k]],unit[k]); }
   gl.uniform1i(U.uHasAlbedo,slots.albedo.has); gl.uniform1i(U.uHasNormal,slots.normal.has);
   gl.uniform1i(U.uHasDepth,slots.depth.has); gl.uniform1i(U.uHasGloss,slots.gloss.has);
-  gl.uniform1i(U.uFlipGreen,$('#flipGreen').checked); gl.uniform1i(U.uInvDepth,$('#invDepth').checked); gl.uniform1i(U.uInvGloss,$('#invGloss').checked);
+  gl.uniform1i(U.uFlipGreen,$('#flipGreen').checked); gl.uniform1i(U.uFlipRed,$('#flipRed').checked);gl.uniform1i(U.uInvDepth,$('#invDepth').checked); gl.uniform1i(U.uInvGloss,$('#invGloss').checked);
   const ds=slots.depth.has?slots.depth:slots.base;
   gl.uniform2f(U.uTexel,1/Math.max(1,ds.w||state.w),1/Math.max(1,ds.h||state.h));
   gl.uniform1f(U.uAspect,ar);
@@ -488,11 +492,28 @@ function buildDemo(){
   upload('normal',cN,W,H,smallThumb(cN),'demo');
   upload('depth',cD,W,H,smallThumb(cD),'demo');
   upload('gloss',cG,W,H,smallThumb(cG),'demo');
-  $('#flipGreen').checked=$('#invDepth').checked=$('#invGloss').checked=false;
-  setParam('depth',.12);
+  $('#flipGreen').checked=$('#flipRed').checked=$('#invDepth').checked=$('#invGloss').checked=false;
+  for(const [k,v] of Object.entries(DEFAULTS)) setParam(k,v);
   fromDemo=true; refresh();
 }
 $('#demoBtn').addEventListener('click',buildDemo);
+
+/* ---------- photo examples (maps made with an image model) ---------- */
+const EXAMPLES={
+  cave:{dir:'examples/cave/',files:{base:'render.jpg',normal:'normal.jpg',depth:'depth.jpg',gloss:'gloss.jpg'},
+    flips:{flipGreen:false,flipRed:true,invDepth:false,invGloss:false},
+    params:{height:.7,intensity:4,falloff:.9,ambient:.3,depth:.3,spec:.4,glossBias:-.12,shadow:.8,soft:.15}},
+};
+async function loadExample(name){
+  const ex=EXAMPLES[name];
+  const loaded=await Promise.all(Object.entries(ex.files).map(async([k,f])=>[k,await readUrl(ex.dir+f)]));
+  for(const [k] of SLOTS) clearSlot(k);
+  for(const [k,im] of loaded) upload(k,im.src,im.w,im.h,im.url,ex.files[k]);
+  for(const [id,v] of Object.entries(ex.flips)) $('#'+id).checked=v;
+  for(const [k,v] of Object.entries(ex.params)) setParam(k,v);
+  fromDemo=true; refresh();
+}
+$('#caveBtn').addEventListener('click',()=>loadExample('cave').catch(e=>{ console.error(e); setNote('Could not load the cave example (open the page from a web server, not as a file).',true); }));
 
 /* ---------- prompts ---------- */
 const PROMPTS=[
@@ -511,6 +532,7 @@ for(const [t,p] of PROMPTS){
 }
 
 buildDemo();
+if(location.protocol.startsWith('http')) loadExample('cave').catch(e=>console.warn('Cave example unavailable',e));
 requestAnimationFrame(frame);
 })();
 </script>
