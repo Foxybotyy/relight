@@ -5,103 +5,251 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Relight</title>
 <style>
-:root{--bg:#0d0e10;--panel:#15171a;--line:#24272c;--text:#e9e6e0;--dim:#8a8d93;--accent:#ffb454}
+:root{--glass:rgba(22,21,26,.74);--glass2:rgba(255,255,255,.06);--line:rgba(255,255,255,.09);--text:#f4f0e9;--dim:#a7a197;
+  --accent:#ffb454;--accent2:#ff7a59;--good:#7ee0a1;--warn:#ffa26b;--r:18px}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-body{display:grid;grid-template-columns:1fr 310px;height:100vh;overflow:hidden}
-#stage{position:relative;min-width:0;min-height:0;overflow:hidden;cursor:none;touch-action:none}
-#c{position:absolute;border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
-#bulb{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#fff 0 25%,rgba(255,220,170,.55) 40%,rgba(255,200,140,0) 70%);mix-blend-mode:screen}
-#bulb.pinned{box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
-#hint{position:absolute;left:16px;bottom:12px;color:var(--dim);font-size:12px;pointer-events:none}
-#drop{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,14,16,.85);
-  border:2px dashed var(--accent);font-size:18px;z-index:5;pointer-events:none}
-body.dragging #drop{display:flex}
-aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:18px 18px 40px}
-h1{font-size:15px;margin:0 0 2px;letter-spacing:.02em}
-.sub{color:var(--dim);margin:0 0 16px}
-h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:22px 0 10px;font-weight:600}
-.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.slot{position:relative;aspect-ratio:1;border:1px dashed #3a3e45;border-radius:6px;background:#0f1012 center/cover no-repeat;
-  cursor:pointer;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-.slot.has{border-style:solid;border-color:#3a3e45}
-.slot.warn{border-color:#e0703a}
-.slot span{font-size:10px;width:100%;text-align:center;padding:2px 0;background:rgba(0,0,0,.6)}
-.slot .x{position:absolute;top:2px;right:3px;font-size:12px;line-height:1;color:#fff;background:rgba(0,0,0,.6);border-radius:3px;padding:1px 4px;display:none}
-.slot.has .x{display:block}
-.note{color:var(--dim);font-size:11.5px;margin:8px 0 0}
-.note.warn{color:#f0915c}
-.row{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:8px;margin:7px 0}
-.row label{color:#c9c6c0}
-.row output{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
-input[type=range]{width:100%;accent-color:var(--accent)}
-input[type=color]{width:100%;height:24px;border:1px solid var(--line);background:none;border-radius:4px;padding:0}
-.checks label{display:flex;gap:8px;align-items:center;margin:6px 0;color:#c9c6c0}
-.seg{display:flex;flex-wrap:wrap;gap:4px}
-.seg button,.btn{background:#1d2024;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
-.seg button.on{background:var(--accent);color:#1a1205;border-color:var(--accent)}
-.btn:hover,.seg button:hover{border-color:#4a4f57}
-.btns{display:flex;gap:6px;flex-wrap:wrap}
-details{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
-summary{cursor:pointer;color:#c9c6c0}
-.prompt{margin:10px 0}
-.prompt b{font-size:12px}
-.prompt p{color:var(--dim);font-size:11.5px;margin:4px 0 6px;user-select:text}
-#err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#f0915c;padding:40px;text-align:center}
-@media (max-width:760px){body{grid-template-columns:1fr;grid-template-rows:58vh 1fr}aside{border-left:0;border-top:1px solid var(--line)}}
+html,body{margin:0;height:100%}
+body{overflow:hidden;color:var(--text);background:radial-gradient(1100px 700px at 50% 42%,#1d1914,#0b0b0e 72%);
+  font:14px/1.45 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+
+/* stage */
+#stage{position:fixed;inset:0;cursor:none;touch-action:none;transition:right .35s cubic-bezier(.2,.8,.2,1)}
+body.pinned #stage{cursor:crosshair}
+#c{position:absolute;border-radius:16px;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04)}
+#bulb{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0 24%,color-mix(in srgb,var(--lc,#ffe9c9) 70%,transparent) 42%,transparent 70%);mix-blend-mode:screen;transition:transform .15s}
+#bulb.pinned::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px dashed rgba(255,255,255,.75);animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#err{position:fixed;inset:0;display:none;place-items:center;color:var(--warn);padding:40px;text-align:center;font-size:16px}
+
+/* coach */
+#coach{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:22px 28px;border-radius:24px;text-align:center;pointer-events:none;
+  transition:opacity .6s,transform .6s;z-index:4;max-width:min(360px,86vw)}
+#coach.gone{opacity:0;transform:translate(-50%,-40%) scale(.96)}
+#coach .hand{font-size:44px;display:inline-block;animation:wiggle 1.6s ease-in-out infinite}
+@keyframes wiggle{0%,100%{transform:translateX(-18px) rotate(-8deg)}50%{transform:translateX(18px) rotate(8deg)}}
+#coach b{display:block;font-size:22px;margin:6px 0 4px;letter-spacing:-.01em}
+#coach span{display:block;color:#d9d3c9}
+#coach small{display:block;color:var(--dim);margin-top:10px;font-size:12px}
+
+/* top bar */
+#top{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:5;transition:right .35s cubic-bezier(.2,.8,.2,1)}
+#top>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 9px;border-radius:999px}
+.logo{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:#2a1803;
+  background:radial-gradient(circle at 35% 30%,#fff3d6,var(--accent) 55%,var(--accent2));box-shadow:0 0 18px rgba(255,180,84,.55)}
+.brand b{font-size:16px;letter-spacing:.01em;display:block;line-height:1.1}
+.brand small{color:var(--dim);font-size:11.5px}
+.topbtns{display:flex;gap:8px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:9px 15px;display:flex;align-items:center;gap:7px;font-weight:600;transition:transform .15s,background .2s}
+.pill:hover{transform:translateY(-1px);background:rgba(40,38,46,.85)}
+.pill.on{background:var(--accent);color:#24160a;border-color:transparent}
+.pill.cta{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#24160a;border-color:transparent;box-shadow:0 6px 22px rgba(255,140,80,.35)}
+
+/* dock */
+#dock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:stretch;gap:4px;padding:8px;border-radius:24px;z-index:5;
+  max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none;transition:left .35s cubic-bezier(.2,.8,.2,1)}
+#dock::-webkit-scrollbar{display:none}
+.grp{display:flex;flex-direction:column;gap:3px}
+.grp .cap{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);padding-left:8px;font-weight:700}
+.grp .row{display:flex;gap:2px}
+.sep{width:1px;background:var(--line);margin:6px 6px}
+.db{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 6px 4px;border-radius:14px;border:0;background:none;color:var(--dim);font-size:11.5px;font-weight:600;min-width:54px;transition:background .2s,color .2s}
+.db:hover{background:var(--glass2);color:var(--text)}
+.db .ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:19px;background:var(--glass2);transition:transform .2s,box-shadow .2s}
+.db:hover .ico{transform:scale(1.08)}
+.db.on{color:var(--text)}
+.db.on .ico{box-shadow:0 0 0 2px var(--accent),0 0 16px rgba(255,180,84,.45)}
+.db.scene .ico{width:58px;border-radius:12px;background:#222 center/cover no-repeat}
+.db.mood .ico{background:radial-gradient(circle at 40% 35%,color-mix(in srgb,var(--c) 85%,#fff),color-mix(in srgb,var(--c) 55%,#000));}
+.db.tog[aria-pressed=true] .ico{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.db.tog[aria-pressed=true]{color:var(--text)}
+.db[hidden]{display:none}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:118px;transform:translate(-50%,10px);padding:10px 16px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:6;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin-right:8px;vertical-align:-1px}
+
+/* drop */
+#drop{position:fixed;inset:12px;display:none;place-items:center;text-align:center;border-radius:28px;border:3px dashed var(--accent);background:rgba(11,11,14,.82);z-index:9;pointer-events:none;font-size:22px;font-weight:700}
+#drop small{display:block;font-size:14px;color:var(--dim);font-weight:500;margin-top:6px}
+body.dragging #drop{display:grid}
+
+/* drawers */
+.drawer{position:fixed;top:12px;right:12px;bottom:12px;width:360px;border-radius:24px;z-index:7;display:flex;flex-direction:column;
+  transform:translateX(calc(100% + 24px));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.drawer.open{transform:none}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 6px}
+.dhead h2{margin:0;font-size:19px;letter-spacing:-.01em}
+.close{width:34px;height:34px;border-radius:50%;border:0;background:var(--glass2);font-size:15px}
+.close:hover{background:rgba(255,255,255,.12)}
+.dbody{overflow-y:auto;padding:6px 18px 22px;flex:1}
+.lead{color:var(--dim);margin:0 0 12px}
+.step{display:grid;grid-template-columns:30px 1fr;gap:12px;margin:16px 0}
+.num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#24160a;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.step h3{margin:4px 0 4px;font-size:15px}
+.step p{margin:0 0 10px;color:var(--dim);font-size:13px}
+.slot{position:relative;width:64px;height:64px;flex:none;border-radius:14px;border:2px dashed rgba(255,255,255,.18);background:rgba(0,0,0,.25) center/cover no-repeat;
+  display:grid;place-items:center;font-size:22px;color:var(--dim);transition:border-color .2s,transform .15s}
+.slot:hover{border-color:var(--accent);transform:scale(1.04)}
+.slot.has{border:2px solid var(--good);font-size:0}
+.slot.warn{border-color:var(--warn)}
+.slot .x{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;border:0;background:#2b2a31;font-size:11px;display:none;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.slot.has .x{display:grid}
+.slot.has::after{content:"✓";position:absolute;bottom:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--good);color:#0c2416;font-size:12px;font-weight:900;display:grid;place-items:center}
+.base-pick{display:flex;gap:12px;align-items:center}
+.base-pick .slot{width:84px;height:84px}
+.mapcard{display:flex;gap:12px;align-items:center;padding:10px;border-radius:16px;background:var(--glass2);margin:8px 0}
+.mapcard b{display:block;font-size:14px}
+.mapcard span{display:block;color:var(--dim);font-size:12.5px;margin:1px 0 6px}
+.mini{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600}
+.mini:hover{background:rgba(255,255,255,.12)}
+.mini.done{background:var(--good);color:#0c2416;border-color:transparent}
+.status{padding:10px 12px;border-radius:12px;background:var(--glass2);font-size:13px;margin:0 0 10px}
+.status.warn{color:var(--warn)}
+.status.good{color:var(--good)}
+.tip{font-size:12.5px;color:var(--dim)}
+h4{margin:14px 0 8px;font-size:13px}
+.fix{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--glass2);margin:6px 0;font-size:13px;cursor:pointer}
+.fix input{accent-color:var(--accent);width:16px;height:16px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--dim);font-size:13px}
+
+/* tweak */
+.tsec{margin:14px 0 6px}
+.tsec h3{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin:0 0 6px}
+.sl{padding:7px 0}
+.sl .top{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600}
+.sl output{color:var(--dim);font-variant-numeric:tabular-nums;font-weight:500}
+.sl small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
+input[type=range]{width:100%;accent-color:var(--accent);height:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--glass2);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600}
+.chip.on{background:var(--accent);color:#24160a;border-color:transparent}
+.colors{display:flex;gap:16px}
+.colors label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+input[type=color]{width:34px;height:34px;border:0;border-radius:50%;padding:0;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:2px solid rgba(255,255,255,.2);border-radius:50%}
+.reset{margin-top:16px;width:100%;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);font-weight:600}
+.reset:hover{background:rgba(255,255,255,.12)}
+.keys{color:var(--dim);font-size:12px;margin-top:14px}
+kbd{background:rgba(255,255,255,.1);border-radius:5px;padding:1px 6px;font:inherit;font-size:11px}
+
+@media (min-width:900px){
+  body.drawer-open #stage{right:384px}
+  body.drawer-open #top{right:400px}
+  body.drawer-open #dock{left:calc(50% - 192px)}
+}
+@media (max-width:899px){
+  .drawer{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:72vh;transform:translateY(calc(100% + 20px))}
+  .pill .lbl{display:none}
+  .brand small{display:none}
+  #dock{bottom:10px}
+  .db{min-width:48px}
+  .db .ico{width:36px;height:36px;font-size:17px}
+  .db.scene .ico{width:50px}
+}
+@media (max-width:600px){
+  #dock{padding:6px 6px 5px;gap:0}
+  .grp .cap{display:none}
+  .sep{margin:4px 3px}
+  .db{min-width:40px;padding:4px 2px 3px;font-size:10px;gap:3px}
+  .db .ico{width:33px;height:33px;font-size:15px}
+  .db.scene .ico{width:42px}
+  #toast{bottom:92px}
+}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="c"></canvas>
   <div id="bulb"></div>
-  <div id="hint">Move to light · click to pin · scroll for height · hold Space for original</div>
-  <div id="drop">Drop render + maps (named *normal*, *depth*, *gloss* are auto-sorted)</div>
-  <div id="err"></div>
 </div>
-<aside>
-  <h1>Relight</h1>
-  <p class="sub">Your cursor is the light.</p>
 
-  <h2>Images</h2>
-  <div class="slots" id="slots"></div>
-  <p class="note" id="slotNote">Drop files anywhere, or click a slot. Showing the built-in demo.</p>
-  <div class="btns" style="margin-top:10px">
-    <button class="btn" id="caveBtn">Cave example</button>
-    <button class="btn" id="demoBtn">Macro pad demo</button>
-    <button class="btn" id="saveBtn">Save PNG</button>
+<div id="coach" class="glass">
+  <div class="hand">👆</div>
+  <b>Move your mouse</b>
+  <span>You're the light. Watch shadows and shine follow you, and the scene tilt in 3D.</span>
+  <small>Click to pin the light · Scroll to raise or lower it</small>
+</div>
+
+<header id="top">
+  <div class="brand glass"><div class="logo">✦</div><div><b>Relight</b><small>Your mouse is the light</small></div></div>
+  <div class="topbtns">
+    <button class="pill glass cta" data-drawer="photo">📷 <span class="lbl">Use your photo</span></button>
+    <button class="pill glass" data-drawer="tweak">🎛️ <span class="lbl">Tweak</span></button>
+    <button class="pill glass" id="saveBtn" title="Save this view as a picture">💾 <span class="lbl">Save</span></button>
   </div>
+</header>
 
-  <h2>View</h2>
-  <div class="seg" id="view">
-    <button data-v="0" class="on">Lit</button><button data-v="4">Light only</button><button data-v="1">Normal</button>
-    <button data-v="2">Depth</button><button data-v="3">Gloss</button><button data-v="5">Original</button>
+<nav id="dock" class="glass">
+  <div class="grp"><div class="cap">Scene</div><div class="row" id="scenes"></div></div>
+  <div class="sep"></div>
+  <div class="grp"><div class="cap">Mood</div><div class="row" id="moods"></div></div>
+  <div class="sep"></div>
+  <div class="grp"><div class="cap">Play</div><div class="row">
+    <button class="db tog" id="tog3d" aria-pressed="true" title="Tilt the scene in 3D as you move (D)"><div class="ico">🎥</div>3D</button>
+    <button class="db tog" id="togPin" aria-pressed="false" title="Keep the light still and just look around (P)"><div class="ico">📌</div>Pin</button>
+    <button class="db" id="peek" title="Hold to see the original photo (Space)"><div class="ico">👀</div>Before</button>
+  </div></div>
+</nav>
+
+<div id="toast" class="glass"></div>
+<div id="drop">Drop it like it's hot 🔥<small>Your photo and its maps: names with "normal", "depth" or "gloss" sort themselves</small></div>
+<div id="err"></div>
+
+<aside class="drawer glass" id="drawer-photo">
+  <div class="dhead"><h2>📷 Use your own photo</h2><button class="close" data-close title="Close">✕</button></div>
+  <div class="dbody">
+    <p class="lead">Three quick steps. Your pictures stay on your computer and are never uploaded.</p>
+
+    <div class="step"><div class="num">1</div><div>
+      <h3>Pick a photo</h3>
+      <p>Anything with clear shapes works: a product, a room, a toy, a cave.</p>
+      <div class="base-pick" id="baseWrap"><div class="tip">Tap the box, or drop a picture anywhere on the page.</div></div>
+    </div></div>
+
+    <div class="step"><div class="num">2</div><div>
+      <h3>Ask an image AI for 3 "maps"</h3>
+      <p>Give your photo to an image AI (like Nano Banana in Gemini) with each prompt below. Download what it makes and drop it in the box.</p>
+      <div id="mapCards"></div>
+      <details><summary>Optional extra: a flat-lit colour version</summary><div id="albedoCard"></div></details>
+    </div></div>
+
+    <div class="step"><div class="num">3</div><div>
+      <h3>Play!</h3>
+      <p class="status" id="slotNote"></p>
+      <h4>Lighting looks a bit odd?</h4>
+      <label class="fix"><input type="checkbox" id="flipGreen"> 🙃 Light from above makes it darker</label>
+      <label class="fix"><input type="checkbox" id="flipRed"> ↔️ Light from the left lights the wrong side</label>
+      <label class="fix"><input type="checkbox" id="invDepth"> 🔭 Close things act far away</label>
+      <label class="fix"><input type="checkbox" id="invGloss"> ✨ The wrong things are shiny</label>
+    </div></div>
   </div>
+</aside>
 
-  <h2>Light</h2>
-  <div id="lightCtl"></div>
-  <div class="row"><label>Colour</label><input type="color" id="lightColor" value="#fff0da"><span></span></div>
-
-  <h2>Surface</h2>
-  <div id="surfCtl"></div>
-  <div class="checks">
-    <label><input type="checkbox" id="flipGreen"> Flip normal green (DirectX map)</label>
-    <label><input type="checkbox" id="flipRed"> Flip normal red (left/right swapped)</label>
-    <label><input type="checkbox" id="invDepth"> Invert depth (black = near)</label>
-    <label><input type="checkbox" id="invGloss"> Invert gloss (it's a roughness map)</label>
+<aside class="drawer glass" id="drawer-tweak">
+  <div class="dhead"><h2>🎛️ Tweak</h2><button class="close" data-close title="Close">✕</button></div>
+  <div class="dbody">
+    <div class="tsec"><h3>Look under the hood</h3>
+      <div class="chips" id="view">
+        <button class="chip on" data-v="0">✨ Lit</button><button class="chip" data-v="4">🗿 Clay</button><button class="chip" data-v="1">🧭 Normals</button>
+        <button class="chip" data-v="2">🏔️ Depth</button><button class="chip" data-v="3">💎 Gloss</button><button class="chip" data-v="5">🖼️ Original</button>
+      </div>
+    </div>
+    <div class="tsec"><h3>Light</h3><div id="twLight"></div>
+      <div class="colors"><label><input type="color" id="lightColor" value="#fff0da"> Light colour</label><label><input type="color" id="bgColor" value="#2a2622"> Backdrop</label></div>
+    </div>
+    <div class="tsec"><h3>3D movement</h3><div id="tw3d"></div></div>
+    <div class="tsec"><h3>Surface</h3><div id="twSurf"></div></div>
+    <div class="tsec"><h3>Shadows</h3><div id="twShadow"></div></div>
+    <button class="reset" id="resetBtn">↺ Reset this scene</button>
+    <p class="keys"><kbd>Space</kbd> hold for original · <kbd>P</kbd> pin light · <kbd>D</kbd> 3D on/off · scroll = light height</p>
   </div>
-
-  <h2>Shadow</h2>
-  <div id="shadowCtl"></div>
-  <div class="row"><label>Backdrop</label><input type="color" id="bgColor" value="#2a2622"><span></span></div>
-
-  <h2>Map prompts</h2>
-  <details>
-    <summary>Prompts for making the maps</summary>
-    <p class="note">One image edit per map on your render, at the highest resolution you can get. Keep every map pixel-aligned with the render.</p>
-    <div id="prompts"></div>
-  </details>
 </aside>
 
 <script>
@@ -109,7 +257,7 @@ summary{cursor:pointer;color:#c9c6c0}
 const $ = s => document.querySelector(s);
 const stage = $('#stage'), canvas = $('#c'), bulb = $('#bulb');
 const gl = canvas.getContext('webgl2', {antialias:false, premultipliedAlpha:false, alpha:false});
-if (!gl) { const e=$('#err'); e.style.display='flex'; e.textContent='This browser has no WebGL2, so the relighter cannot run.'; return; }
+if (!gl) { const e=$('#err'); e.style.display='grid'; e.textContent='This browser has no WebGL2, so Relight cannot run here. Try a recent Chrome, Edge, Firefox or Safari.'; return; }
 
 /* ---------- shaders ---------- */
 const VS = `#version 300 es
@@ -125,6 +273,8 @@ uniform vec2 uTexel; uniform float uAspect;
 uniform vec3 uLight,uLightColor,uBg;
 uniform float uIntensity,uAmbient,uDepthScale,uSpec,uSoft,uShadow,uFalloff,uGlossBias;
 uniform int uView;
+uniform vec2 uCam; uniform float uFocus,uZoom;
+vec2 GX,GY;
 
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float depthAt(vec2 uv){ float d=textureLod(uDepth,uv,0.0).r; return uInvDepth?1.0-d:d; }
@@ -132,7 +282,7 @@ vec3 toLin(vec3 c){ return pow(c,vec3(2.2)); }
 
 vec3 normalAt(vec2 uv){
   if(uHasNormal){
-    vec3 n=texture(uNormal,uv).rgb*2.0-1.0;
+    vec3 n=textureGrad(uNormal,uv,GX,GY).rgb*2.0-1.0;
     if(uFlipGreen) n.y=-n.y;
     if(uFlipRed) n.x=-n.x;
     return normalize(n);
@@ -169,16 +319,39 @@ float shadowAt(vec3 P){
   return mix(1.0,s,uShadow);
 }
 
+// 2.5D camera: find the surface point seen through this pixel when the camera is
+// shifted by uCam. Near points (depth 1) move opposite to far points (depth 0);
+// points at depth uFocus stay put. Marching front to back gives correct occlusion.
+vec2 parallax(vec2 uv){
+  if(!uHasDepth || dot(uCam,uCam)<1e-12) return uv;
+  const int N=64;
+  vec2 prev=uv; float prevDiff=-1.0;
+  for(int i=0;i<=N;i++){
+    float z=1.0-float(i)/float(N);
+    vec2 s=uv-uCam*(z-uFocus);
+    float diff=depthAt(clamp(s,0.0,1.0))-z;
+    if(diff>=0.0){
+      if(i==0) return s;
+      return mix(s,prev,diff/(diff-prevDiff));
+    }
+    prev=s; prevDiff=diff;
+  }
+  return prev;
+}
+vec4 tex(sampler2D t,vec2 uv){ return textureGrad(t,uv,GX,GY); }
+
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 
 void main(){
-  vec2 uv=vUv;
-  vec4 b=texture(uBase,uv);
+  vec2 sv=(vUv-0.5)*(1.0-uZoom)+0.5;
+  GX=dFdx(sv); GY=dFdy(sv);
+  vec2 uv=clamp(parallax(sv),0.0,1.0);
+  vec4 b=tex(uBase,uv);
   if(uView==5){ o=vec4(mix(uBg,b.rgb,b.a),1); return; }
-  vec3 alb=uHasAlbedo?texture(uAlbedo,uv).rgb:b.rgb;
+  vec3 alb=uHasAlbedo?tex(uAlbedo,uv).rgb:b.rgb;
   alb=toLin(mix(uBg,alb,b.a));
   float d=uHasDepth?depthAt(uv):0.0;
-  float g=uHasGloss?texture(uGloss,uv).r:0.3;
+  float g=uHasGloss?tex(uGloss,uv).r:0.3;
   if(uInvGloss) g=1.0-g;
   g=clamp(g+uGlossBias,0.0,1.0);
   vec3 N=normalAt(uv);
@@ -209,28 +382,16 @@ gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
 const U={}; const nU=gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);
 for(let i=0;i<nU;i++){ const n=gl.getActiveUniform(prog,i).name; U[n]=gl.getUniformLocation(prog,n); }
 
-/* ---------- textures / slots ---------- */
-const SLOTS=[['base','Render'],['normal','Normal'],['depth','Depth'],['gloss','Gloss'],['albedo','Albedo']];
+/* ---------- textures ---------- */
+const KEYS=['base','normal','depth','gloss','albedo'];
 const unit={base:0,albedo:1,normal:2,depth:3,gloss:4};
 const uName={base:'uBase',albedo:'uAlbedo',normal:'uNormal',depth:'uDepth',gloss:'uGloss'};
-const slots={}; let fromDemo=false;
+const T={}; for(const k of KEYS) T[k]={tex:null,has:false,w:0,h:0};
 const blank=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,blank);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,255,255]));
 
-const slotBox=$('#slots');
-for(const [key,label] of SLOTS){
-  const el=document.createElement('div'); el.className='slot'; el.title=`Click to load the ${label.toLowerCase()} image`;
-  el.innerHTML=`<span>${label}</span><div class="x" title="Remove">×</div>`;
-  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.hidden=true;
-  el.append(inp);
-  el.addEventListener('click',e=>{ if(e.target.classList.contains('x')){ clearSlot(key); refresh(); e.stopPropagation(); return; } inp.click(); });
-  inp.addEventListener('change',()=>{ if(inp.files[0]) loadFiles([inp.files[0]],key); inp.value=''; });
-  slots[key]={el,tex:null,has:false,w:0,h:0,name:''};
-  slotBox.append(el);
-}
-
-function upload(key, src, w, h, thumb, name){
-  const s=slots[key];
+function upload(key, src, w, h){
+  const s=T[key];
   if(!s.tex) s.tex=gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,s.tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
@@ -242,26 +403,17 @@ function upload(key, src, w, h, thumb, name){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  Object.assign(s,{has:true,w,h,name});
-  s.el.style.backgroundImage=`url("${thumb}")`;
+  Object.assign(s,{has:true,w,h});
 }
-function clearSlot(key){
-  const s=slots[key]; s.has=false; s.name=''; s.el.style.backgroundImage='';
-  if(key==='base'){ fromDemo=false; }
+function setTextures(set){ // set: {key:{src,w,h}}
+  for(const k of KEYS){ if(set[k]) upload(k,set[k].src,set[k].w,set[k].h); else T[k].has=false; }
+  const b=set.base||Object.values(set)[0];
+  if(b){ state.w=b.w; state.h=b.h; }
+  layout();
 }
-function smallThumb(c){ const t=document.createElement('canvas'), k=120/Math.max(c.width,c.height);
-  t.width=Math.round(c.width*k); t.height=Math.round(c.height*k); t.getContext('2d').drawImage(c,0,0,t.width,t.height); return t.toDataURL('image/jpeg',.8); }
+function smallThumb(c){ const t=document.createElement('canvas'), k=160/Math.max(c.width,c.height);
+  t.width=Math.round(c.width*k); t.height=Math.round(c.height*k); t.getContext('2d').drawImage(c,0,0,t.width,t.height); return t.toDataURL('image/jpeg',.82); }
 
-function guessSlot(name){
-  const n=name.toLowerCase();
-  if(/norm|nrm/.test(n)) return 'normal';
-  if(/depth|height|disp/.test(n)) return 'depth';
-  if(/gloss|rough|spec|shin|smooth/.test(n)) return 'gloss';
-  if(/albedo|diffuse|flat|unlit|base.?colou?r/.test(n)) return 'albedo';
-  return null;
-}
-
-async function readImage(file){ return readUrl(URL.createObjectURL(file)); }
 async function readUrl(url){
   const img=new Image(); img.src=url; await img.decode();
   let src=img, w=img.naturalWidth, h=img.naturalHeight;
@@ -271,127 +423,306 @@ async function readUrl(url){
   return {src,w,h,url};
 }
 
+/* ---------- parameters & sliders ---------- */
+const DEFAULTS={motion:.5,focus:.35,height:.45,intensity:1.7,falloff:.5,ambient:.1,depth:.12,spec:1,glossBias:0,shadow:.85,soft:.12};
+const P={...DEFAULTS};
+const SLIDERS={
+  twLight:[['intensity','Brightness','',0,6,.05],['height','Light height','Low makes long, dramatic shadows. Your scroll wheel does this too.',.03,1.5,.01],
+           ['falloff','Fade with distance','Higher means the light dies off faster.',0,6,.05],['ambient','Room light','Light that reaches everywhere, even the shadows.',0,1,.01]],
+  tw3d:[['motion','How much it moves','',0,1.5,.01],['focus','Pivot distance','Which part stays still: 0 is the far back, 1 is up close.',0,1,.01]],
+  twSurf:[['depth','Bumpiness','How deep the 3D shape is. Affects shadows and the 3D tilt.',0,.5,.005],['spec','Shine','',0,3,.05],['glossBias','Extra gloss','Make everything a bit shinier or more matte.',-.5,.5,.01]],
+  twShadow:[['shadow','Shadow darkness','',0,1,.01],['soft','Shadow softness','',.01,1,.01]],
+};
+const ranges={};
+for(const [box,list] of Object.entries(SLIDERS)) for(const [k,label,help,min,max,step] of list){
+  const row=document.createElement('div'); row.className='sl';
+  row.innerHTML=`<div class="top"><span>${label}</span><output></output></div>${help?`<small>${help}</small>`:''}<input type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}">`;
+  const r=row.querySelector('input'), out=row.querySelector('output');
+  const show=()=>out.textContent=(+r.value).toFixed(2);
+  r.value=P[k]; show();
+  r.addEventListener('input',()=>{ P[k]=+r.value; show(); dirty=true; });
+  ranges[k]={r,show}; $('#'+box).append(row);
+}
+function setParam(k,v){ P[k]=v; ranges[k].r.value=v; ranges[k].show(); dirty=true; }
+function setParams(o){ for(const [k,v] of Object.entries({...DEFAULTS,...o})) setParam(k,v); }
+
+let view=0;
+$('#view').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
+  view=+b.dataset.v; for(const x of $('#view').children) x.classList.toggle('on',x===b); dirty=true; });
+$('#bgColor').addEventListener('input',()=>dirty=true);
+$('#lightColor').addEventListener('input',()=>{ setMood(null); dirty=true; });
+const hex=v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/255);
+
+/* map fixes: the photo drawer's checkboxes belong to "your photo"; scenes carry their own */
+const FLIPS=['flipGreen','flipRed','invDepth','invGloss'];
+const flips={flipGreen:false,flipRed:false,invDepth:false,invGloss:false};
+const userFlips={...flips};
+for(const id of FLIPS) $('#'+id).addEventListener('change',e=>{
+  userFlips[id]=e.target.checked;
+  if(scene==='yours'){ flips[id]=e.target.checked; dirty=true; }
+  else if(user.base) selectScene('yours');
+});
+
+/* ---------- light, camera, pointer ---------- */
+const state={w:1600,h:1000};
+const light={x:.62,y:.62,tx:.62,ty:.62,pinned:false,inside:false,idle:0};
+const cam={x:0,y:0,tx:0,ty:0,amt:1,on:true};
+let dirty=true, holdOriginal=false;
+const CAM_K=.07;   // camera shift (in image heights) at Motion = 1
+
+function uvFromEvent(e){ const r=canvas.getBoundingClientRect();
+  return [Math.min(1.4,Math.max(-.4,(e.clientX-r.left)/r.width)), Math.min(1.4,Math.max(-.4,1-(e.clientY-r.top)/r.height))]; }
+function camFromUv(u,v){ cam.tx=Math.max(-1,Math.min(1,(u-.5)*2)); cam.ty=Math.max(-1,Math.min(1,(v-.5)*2)); }
+let coachMoved=0;
+stage.addEventListener('pointermove',e=>{
+  light.inside=true; const [u,v]=uvFromEvent(e); camFromUv(u,v);
+  if(!light.pinned){ light.tx=u; light.ty=v; }
+  if(coachMoved>=0){ coachMoved+=Math.abs(e.movementX)+Math.abs(e.movementY); if(coachMoved>260) hideCoach(); }
+});
+stage.addEventListener('pointerleave',()=>{ light.inside=false; light.idle=performance.now(); });
+stage.addEventListener('pointerdown',e=>{ const [u,v]=uvFromEvent(e); setPinned(!light.pinned,u,v); });
+stage.addEventListener('wheel',e=>{ e.preventDefault(); setParam('height',Math.min(1.5,Math.max(.03,P.height*Math.exp(-e.deltaY*.0012)))); },{passive:false});
+
+function setPinned(on,u,v){
+  light.pinned=on; if(u!==undefined){ light.tx=u; light.ty=v; }
+  bulb.classList.toggle('pinned',on); document.body.classList.toggle('pinned',on);
+  $('#togPin').setAttribute('aria-pressed',on);
+  toast(on?'📌 Light pinned. Move around to look at it from different angles.':'🔦 Light follows your mouse again',2200);
+}
+function set3d(on){ cam.on=on; $('#tog3d').setAttribute('aria-pressed',on); toast(on?'🎥 3D movement on':'🎥 3D movement off',1600); }
+$('#togPin').addEventListener('click',()=>setPinned(!light.pinned));
+$('#tog3d').addEventListener('click',()=>set3d(!cam.on));
+const peek=$('#peek');
+const peekOn=()=>{ holdOriginal=true; peek.classList.add('on'); dirty=true; }, peekOff=()=>{ holdOriginal=false; peek.classList.remove('on'); dirty=true; };
+peek.addEventListener('pointerdown',peekOn); peek.addEventListener('pointerup',peekOff); peek.addEventListener('pointerleave',peekOff);
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea')) return;
+  if(e.code==='Space'&&!e.repeat){ e.preventDefault(); peekOn(); }
+  if(e.key==='p'||e.key==='P') setPinned(!light.pinned);
+  if(e.key==='d'||e.key==='D') set3d(!cam.on);
+  if(e.key==='Escape') openDrawer(null);
+});
+addEventListener('keyup',e=>{ if(e.code==='Space') peekOff(); });
+
+/* ---------- moods ---------- */
+const MOODS=[
+  {id:'torch',icon:'🔦',name:'Torch',color:'#fff0da',k:1},
+  {id:'sunset',icon:'🌅',name:'Sunset',color:'#ff9248',k:1.15},
+  {id:'moon',icon:'🌙',name:'Moon',color:'#8fb0ff',k:.8},
+  {id:'neon',icon:'🪩',name:'Neon',color:'#ff4fd8',k:1.25},
+  {id:'fire',icon:'🔥',name:'Campfire',color:'#ff7a2e',k:1.1,flicker:true},
+];
+let mood=MOODS[0];
+const moodBox=$('#moods');
+for(const m of MOODS){
+  const b=document.createElement('button'); b.className='db mood'; b.style.setProperty('--c',m.color); b.dataset.id=m.id; b.title=m.name+' light';
+  b.innerHTML=`<div class="ico">${m.icon}</div>${m.name}`;
+  b.addEventListener('click',()=>{ setMood(m); $('#lightColor').value=m.color; dirty=true; });
+  moodBox.append(b);
+}
+function setMood(m){ mood=m; for(const b of moodBox.children) b.classList.toggle('on',!!m&&b.dataset.id===m.id);
+  document.documentElement.style.setProperty('--lc',m?m.color:$('#lightColor').value); }
+setMood(MOODS[0]);
+
+/* ---------- scenes ---------- */
+const SCENES={
+  cave:{name:'Cave',icon:'examples/cave/render.jpg',dir:'examples/cave/',files:{base:'render.jpg',normal:'normal.jpg',depth:'depth.jpg',gloss:'gloss.jpg'},
+    flips:{flipRed:true},params:{motion:.9,focus:.45,height:.7,intensity:4,falloff:.9,ambient:.3,depth:.3,spec:.4,glossBias:-.12,shadow:.8,soft:.15}},
+  gadget:{name:'Gadget',params:{}},
+  yours:{name:'Yours'},
+};
+let scene=null, loadSeq=0, gadget=null, cave=null;
+const user={}; let userParams=null;
+const sceneBox=$('#scenes');
+for(const [id,s] of Object.entries(SCENES)){
+  const b=document.createElement('button'); b.className='db scene'; b.dataset.id=id; b.title=`Show the ${s.name.toLowerCase()} scene`;
+  b.innerHTML=`<div class="ico"></div>${s.name}`; if(id==='yours') b.hidden=true;
+  b.addEventListener('click',()=>selectScene(id));
+  sceneBox.append(b); s.btn=b;
+}
+if(location.protocol.startsWith('http')) SCENES.cave.btn.querySelector('.ico').style.backgroundImage=`url(${SCENES.cave.icon})`;
+else SCENES.cave.btn.hidden=true;
+
+async function selectScene(id){
+  const seq=++loadSeq;
+  if(scene==='yours') userParams={...P};
+  if(id==='cave'){
+    if(!cave){
+      toast('<span class="spin"></span>Loading the cave…',0);
+      try{
+        const ex=SCENES.cave, set={};
+        await Promise.all(Object.entries(ex.files).map(async([k,f])=>{ set[k]=await readUrl(ex.dir+f); }));
+        cave=set;
+      }catch(e){ console.error(e); toast('😕 Could not load the cave scene',3000); return; }
+      if(seq!==loadSeq) return;
+      toast('',0,true);
+    }
+    setTextures(cave); applyFlips(SCENES.cave.flips); setParams(SCENES.cave.params);
+  } else if(id==='gadget'){
+    if(!gadget) gadget=makeGadget();
+    setTextures(gadget.set); applyFlips({}); setParams({});
+  } else if(id==='yours'){
+    if(!Object.keys(user).length){ openDrawer('photo'); return; }
+    setTextures(user); applyFlips(userFlips); setParams(userParams||{});
+  }
+  scene=id;
+  for(const [k,s] of Object.entries(SCENES)) s.btn.classList.toggle('on',k===id);
+  dirty=true;
+}
+function applyFlips(o){ for(const k of FLIPS) flips[k]=!!o[k]; }
+$('#resetBtn').addEventListener('click',()=>{ if(scene==='yours') userParams=null; const s=scene; scene=null; selectScene(s); setMood(MOODS[0]); $('#lightColor').value=MOODS[0].color; });
+
+/* ---------- your photo: slots ---------- */
+const MAPS=[
+  {key:'normal',icon:'🧭',name:'Normal map',what:'Which way every bit faces',prompt:'Convert this image into a tangent-space surface normal map with the exact same framing, scale and pixel alignment. Use standard OpenGL normal-map colours: surfaces facing the camera are #8080FF, red increases on surfaces facing right, green increases on surfaces facing up. Encode only surface direction: no lighting, shadows, reflections, colour or texture from the original.'},
+  {key:'depth',icon:'🏔️',name:'Depth map',what:'What is close and what is far',prompt:'Convert this image into a grayscale depth map with the exact same framing, scale and pixel alignment. Pure white is the point nearest the camera and pure black is the farthest background. Use smooth, continuous gradients that follow the 3D shape. No lighting, shadows, colour or surface texture.'},
+  {key:'gloss',icon:'💎',name:'Gloss map',what:'What is shiny and what is matte',prompt:'Convert this image into a grayscale glossiness map with the exact same framing, scale and pixel alignment. White means mirror-shiny (polished metal, glass, gloss plastic), mid-grey means satin, black means fully matte (rubber, fabric, raw paper). Use one flat value per material. No lighting, shadows or reflections.'},
+  {key:'albedo',icon:'🎨',name:'Flat colour',what:'Your photo with the lighting removed',prompt:'Re-render this image with the exact same framing, scale and pixel alignment, but with perfectly flat, even, shadowless lighting so only the true surface colours remain. Remove all shadows, highlights, reflections and shading.'},
+];
+const slotEl={};
+function makeSlot(key,label){
+  const el=document.createElement('button'); el.className='slot'; el.title=`Add your ${label}`; el.textContent='＋';
+  const x=document.createElement('span'); x.className='x'; x.textContent='✕'; x.title='Remove'; el.append(x);
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.hidden=true;
+  el.addEventListener('click',e=>{ if(e.target===x){ e.stopPropagation(); delete user[key]; afterUserChange(); return; } inp.click(); });
+  inp.addEventListener('change',()=>{ if(inp.files[0]) loadFiles([inp.files[0]],key); inp.value=''; });
+  slotEl[key]=el; return [el,inp];
+}
+{ const [el,inp]=makeSlot('base','photo'); const w=$('#baseWrap'); w.prepend(inp); w.prepend(el); }
+for(const m of MAPS){
+  const card=document.createElement('div'); card.className='mapcard';
+  const [el,inp]=makeSlot(m.key,m.name.toLowerCase());
+  const info=document.createElement('div');
+  info.innerHTML=`<b>${m.icon} ${m.name}</b><span>${m.what}</span><button class="mini">📋 Copy prompt</button>`;
+  const btn=info.querySelector('button');
+  btn.addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(m.prompt); btn.textContent='✓ Copied!'; btn.classList.add('done'); }
+    catch{ prompt('Copy this prompt:',m.prompt); } setTimeout(()=>{ btn.textContent='📋 Copy prompt'; btn.classList.remove('done'); },1600); });
+  card.append(el,inp,info);
+  (m.key==='albedo'?$('#albedoCard'):$('#mapCards')).append(card);
+}
+
+function guessSlot(name){
+  const n=name.toLowerCase();
+  if(/norm|nrm/.test(n)) return 'normal';
+  if(/depth|height|disp/.test(n)) return 'depth';
+  if(/gloss|rough|spec|shin|smooth/.test(n)) return 'gloss';
+  if(/albedo|diffuse|flat|unlit|base.?colou?r/.test(n)) return 'albedo';
+  return null;
+}
 async function loadFiles(files, forced){
   files=[...files].filter(f=>f.type.startsWith('image/'));
-  if(!files.length) return;
+  if(!files.length){ toast('🤔 That doesn\'t look like a picture',2200); return; }
   const plan=[];
   if(forced) plan.push([files[0],forced]);
   else {
     const taken=new Set(), rest=[];
     for(const f of files){ const k=guessSlot(f.name); if(k&&!taken.has(k)){ plan.push([f,k]); taken.add(k);} else rest.push(f); }
     for(const f of rest){
-      const k=['base','normal','depth','gloss','albedo'].find(k=>!taken.has(k)&&(files.length>1||k==='base'));
+      const k=files.length>1?KEYS.find(k=>!taken.has(k)&&!user[k]):'base';
       if(k){ plan.push([f,k]); taken.add(k); }
     }
   }
-  // A new render replaces the demo set entirely.
-  if(fromDemo && plan.some(([,k])=>k==='base')){ for(const [k] of SLOTS) clearSlot(k); fromDemo=false; }
+  // A new photo starts a fresh set: old maps wouldn't line up with it.
+  if(plan.some(([,k])=>k==='base')&&user.base){
+    for(const k of KEYS) delete user[k];
+    for(const k of FLIPS) userFlips[k]=false; syncFlipBoxes(); userParams=null;
+  }
   for(const [f,k] of plan){
-    try{
-      const im=await readImage(f);
-      upload(k,im.src,im.w,im.h,im.url,f.name);
-      if(k==='gloss' && /rough/i.test(f.name)){ $('#invGloss').checked=true; }
-    }catch(e){ console.error(e); setNote(`Could not read ${f.name}.`,true); return; }
+    try{ user[k]=await readUrl(URL.createObjectURL(f)); user[k].name=f.name;
+      if(k==='gloss'&&/rough/i.test(f.name)){ userFlips.invGloss=true; syncFlipBoxes(); } }
+    catch(e){ console.error(e); toast(`😕 Could not read ${f.name}`,3000); }
   }
-  if(!slots.base.has){
-    // Maps without a render yet: use the first loaded map's size so it still shows.
-    const any=Object.values(slots).find(s=>s.has); if(any){ state.w=any.w; state.h=any.h; }
+  const names=plan.map(([,k])=>k==='base'?'photo':k).join(', ');
+  toast(`✓ Added ${names}`,2000);
+  afterUserChange(true);
+}
+function syncFlipBoxes(){ for(const k of FLIPS) $('#'+k).checked=userFlips[k]; }
+
+function afterUserChange(show){
+  const has=Object.keys(user).length>0;
+  SCENES.yours.btn.hidden=!has;
+  if(user.base) SCENES.yours.btn.querySelector('.ico').style.backgroundImage=`url(${user.base.url})`;
+  const ar=user.base?user.base.w/user.base.h:0, warns=[];
+  for(const k of KEYS){
+    const el=slotEl[k], u=user[k];
+    el.classList.toggle('has',!!u); el.style.backgroundImage=u?`url(${u.url})`:'';
+    const bad=u&&ar&&k!=='base'&&Math.abs(u.w/u.h-ar)>.02; el.classList.toggle('warn',!!bad);
+    if(bad) warns.push(MAPS.find(m=>m.key===k).name.toLowerCase());
   }
-  refresh();
+  const n=$('#slotNote'); let cls='', t;
+  if(!user.base) t='👆 Start by adding your photo in step 1.';
+  else if(warns.length){ cls='warn'; t=`⚠️ Your ${warns.join(' and ')} ${warns.length>1?'are':'is'} a different shape from your photo, so it won't line up. Make sure the AI kept the same size.`; }
+  else if(!user.normal&&!user.depth){ cls='warn'; t='Add a normal or depth map. With only the photo, the light just makes a bright spot.'; }
+  else if(!user.depth) t='Looking good! Add a depth map to get moving shadows and 3D tilt.';
+  else if(!user.normal) t='Nice! A normal map would add crisper surface detail.';
+  else if(!user.gloss) t='🎉 Ready! A gloss map would make the shiny bits shine.';
+  else { cls='good'; t='🎉 All set. Close this panel and move your mouse!'; }
+  n.textContent=t; n.className='status '+cls;
+  if(has&&(show||scene==='yours')) selectScene('yours');
+  else if(!has&&scene==='yours') selectScene('gadget');
 }
 
-function setNote(t,warn){ const n=$('#slotNote'); n.textContent=t; n.className='note'+(warn?' warn':''); }
-
-function refresh(){
-  if(slots.base.has){ state.w=slots.base.w; state.h=slots.base.h; }
-  const ar=state.w/state.h, warns=[];
-  for(const [k,label] of SLOTS){
-    const s=slots[k]; s.el.classList.toggle('has',s.has);
-    const bad=s.has&&k!=='base'&&Math.abs(s.w/s.h-ar)>0.02;
-    s.el.classList.toggle('warn',bad); if(bad) warns.push(label);
-  }
-  if(fromDemo) setNote('Showing an example. Drop your own render and maps to replace it.');
-  else if(!slots.base.has) setNote('Add your render to the first slot.',true);
-  else if(warns.length) setNote(`${warns.join(', ')} ${warns.length>1?'have':'has'} a different shape from the render, so it won't line up.`,true);
-  else if(!slots.normal.has&&!slots.depth.has) setNote('Add a normal or depth map to get real shading. With only the render, the light just brightens a patch.',true);
-  else if(!slots.depth.has) setNote('Add a depth map to get moving shadows.');
-  else if(!slots.normal.has) setNote('No normal map, so normals are worked out from depth. A real normal map gives crisper detail.');
-  else setNote('All set. '+(slots.gloss.has?'':'A gloss map would let shiny parts shine.'));
-  layout();
+/* ---------- drawers, toast, coach ---------- */
+let openName=null;
+function openDrawer(name){
+  if(openName===name) name=null;
+  openName=name;
+  for(const d of document.querySelectorAll('.drawer')) d.classList.toggle('open',d.id==='drawer-'+name);
+  for(const b of document.querySelectorAll('[data-drawer]')) b.classList.toggle('on',b.dataset.drawer===name);
+  document.body.classList.toggle('drawer-open',!!name);
+  setTimeout(layout,360);
 }
+for(const b of document.querySelectorAll('[data-drawer]')) b.addEventListener('click',()=>openDrawer(b.dataset.drawer));
+for(const b of document.querySelectorAll('[data-close]')) b.addEventListener('click',()=>openDrawer(null));
 
-/* ---------- controls ---------- */
-const DEFAULTS={height:.45,intensity:1.7,falloff:.5,ambient:.1,depth:.12,spec:1,glossBias:0,shadow:.85,soft:.12};
-const P={...DEFAULTS};
-const defs={
-  lightCtl:[['height','Height',.03,1.5,.01],['intensity','Intensity',0,5,.05],['falloff','Falloff',0,6,.05],['ambient','Ambient',0,1,.01]],
-  surfCtl:[['depth','Depth',0,.5,.005],['spec','Specular',0,3,.05],['glossBias','Gloss shift',-.5,.5,.01]],
-  shadowCtl:[['shadow','Strength',0,1,.01],['soft','Softness',.01,1,.01]],
-};
-const ranges={};
-for(const [box,list] of Object.entries(defs)) for(const [k,label,min,max,step] of list){
-  const row=document.createElement('div'); row.className='row';
-  row.innerHTML=`<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${P[k]}"><output></output>`;
-  const r=row.querySelector('input'), out=row.querySelector('output');
-  const show=()=>out.textContent=(+r.value).toFixed(2);
-  r.addEventListener('input',()=>{ P[k]=+r.value; show(); dirty=true; }); show();
-  ranges[k]={r,show}; $('#'+box).append(row);
+let toastTimer;
+function toast(html,ms,hide){
+  const t=$('#toast'); clearTimeout(toastTimer);
+  if(hide||!html){ t.classList.remove('show'); return; }
+  t.innerHTML=html; t.classList.add('show');
+  if(ms) toastTimer=setTimeout(()=>t.classList.remove('show'),ms);
 }
-function setParam(k,v){ P[k]=v; ranges[k].r.value=v; ranges[k].show(); dirty=true; }
-for(const id of ['flipGreen','flipRed','invDepth','invGloss','lightColor','bgColor']) $('#'+id).addEventListener('input',()=>dirty=true);
-let view=0;
-$('#view').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
-  view=+b.dataset.v; for(const x of $('#view').children) x.classList.toggle('on',x===b); dirty=true; });
-
-const hex=v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/255);
-
-/* ---------- light / pointer ---------- */
-const state={w:1600,h:1000};
-const light={x:.62,y:.62,tx:.62,ty:.62,pinned:false,inside:false,idle:0};
-let dirty=true, holdOriginal=false;
-
-function uvFromEvent(e){ const r=canvas.getBoundingClientRect();
-  return [Math.min(1.4,Math.max(-.4,(e.clientX-r.left)/r.width)), Math.min(1.4,Math.max(-.4,1-(e.clientY-r.top)/r.height))]; }
-stage.addEventListener('pointermove',e=>{ light.inside=true; if(light.pinned) return; [light.tx,light.ty]=uvFromEvent(e); });
-stage.addEventListener('pointerleave',()=>{ light.inside=false; light.idle=performance.now(); });
-stage.addEventListener('pointerdown',e=>{ light.pinned=!light.pinned; [light.tx,light.ty]=uvFromEvent(e); bulb.classList.toggle('pinned',light.pinned); });
-stage.addEventListener('wheel',e=>{ e.preventDefault(); setParam('height',Math.min(1.5,Math.max(.03,P.height*Math.exp(-e.deltaY*.0012)))); },{passive:false});
-addEventListener('keydown',e=>{ if(e.code==='Space'&&!e.repeat&&e.target===document.body){ e.preventDefault(); holdOriginal=true; dirty=true; } });
-addEventListener('keyup',e=>{ if(e.code==='Space'){ holdOriginal=false; dirty=true; } });
+function hideCoach(){ if(coachMoved<0) return; coachMoved=-1; $('#coach').classList.add('gone'); }
+if(matchMedia('(pointer:coarse)').matches){ $('#coach b').textContent='Drag your finger'; $('#coach small').textContent='Tap to pin the light'; }
 
 /* drag and drop */
 let dragDepth=0;
 addEventListener('dragenter',e=>{ e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
 addEventListener('dragleave',()=>{ if(--dragDepth<=0){ dragDepth=0; document.body.classList.remove('dragging'); } });
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{ e.preventDefault(); dragDepth=0; document.body.classList.remove('dragging'); loadFiles(e.dataTransfer.files); });
+addEventListener('drop',e=>{ e.preventDefault(); dragDepth=0; document.body.classList.remove('dragging'); hideCoach(); loadFiles(e.dataTransfer.files); });
 addEventListener('paste',e=>{ const f=[...e.clipboardData.files]; if(f.length) loadFiles(f); });
 
 /* ---------- layout / render ---------- */
 function layout(){
-  const r=stage.getBoundingClientRect(), pad=Math.min(40,r.width*.05);
-  const aw=r.width-pad*2, ah=r.height-pad*2, ar=state.w/state.h;
+  const r=stage.getBoundingClientRect(), small=r.width<700;
+  const pt=small?64:78, pb=small?104:118, px=small?10:28;
+  const aw=Math.max(50,r.width-px*2), ah=Math.max(50,r.height-pt-pb), ar=state.w/state.h;
   let w=aw, h=aw/ar; if(h>ah){ h=ah; w=ah*ar; }
-  Object.assign(canvas.style,{width:w+'px',height:h+'px',left:(r.width-w)/2+'px',top:(r.height-h)/2+'px'});
+  Object.assign(canvas.style,{width:w+'px',height:h+'px',left:(r.width-w)/2+'px',top:pt+(ah-h)/2+'px'});
   const dpr=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.max(1,Math.round(Math.min(w*dpr,state.w))); canvas.height=Math.max(1,Math.round(canvas.width/ar));
   dirty=true;
 }
 addEventListener('resize',layout);
 
+let flick=1;
 function draw(){
   gl.viewport(0,0,canvas.width,canvas.height);
   const ar=state.w/state.h;
-  for(const k in unit){ gl.activeTexture(gl.TEXTURE0+unit[k]); gl.bindTexture(gl.TEXTURE_2D,slots[k].has?slots[k].tex:blank); gl.uniform1i(U[uName[k]],unit[k]); }
-  gl.uniform1i(U.uHasAlbedo,slots.albedo.has); gl.uniform1i(U.uHasNormal,slots.normal.has);
-  gl.uniform1i(U.uHasDepth,slots.depth.has); gl.uniform1i(U.uHasGloss,slots.gloss.has);
-  gl.uniform1i(U.uFlipGreen,$('#flipGreen').checked); gl.uniform1i(U.uFlipRed,$('#flipRed').checked);gl.uniform1i(U.uInvDepth,$('#invDepth').checked); gl.uniform1i(U.uInvGloss,$('#invGloss').checked);
-  const ds=slots.depth.has?slots.depth:slots.base;
+  for(const k in unit){ gl.activeTexture(gl.TEXTURE0+unit[k]); gl.bindTexture(gl.TEXTURE_2D,T[k].has?T[k].tex:blank); gl.uniform1i(U[uName[k]],unit[k]); }
+  gl.uniform1i(U.uHasAlbedo,T.albedo.has); gl.uniform1i(U.uHasNormal,T.normal.has);
+  gl.uniform1i(U.uHasDepth,T.depth.has); gl.uniform1i(U.uHasGloss,T.gloss.has);
+  gl.uniform1i(U.uFlipGreen,flips.flipGreen); gl.uniform1i(U.uFlipRed,flips.flipRed); gl.uniform1i(U.uInvDepth,flips.invDepth); gl.uniform1i(U.uInvGloss,flips.invGloss);
+  const ds=T.depth.has?T.depth:T.base;
   gl.uniform2f(U.uTexel,1/Math.max(1,ds.w||state.w),1/Math.max(1,ds.h||state.h));
   gl.uniform1f(U.uAspect,ar);
-  gl.uniform3f(U.uLight,light.x*ar,light.y,P.height);
+  const m=P.motion*CAM_K*cam.amt, zoom=T.depth.has?Math.min(.5,2*m*Math.max(P.focus,1-P.focus)):0;
+  gl.uniform2f(U.uCam,-cam.x*m/ar,-cam.y*m); gl.uniform1f(U.uFocus,P.focus); gl.uniform1f(U.uZoom,zoom);
+  // the light follows the cursor on screen, so map it into the zoomed image space
+  gl.uniform3f(U.uLight,((light.x-.5)*(1-zoom)+.5)*ar,(light.y-.5)*(1-zoom)+.5,P.height);
   gl.uniform3fv(U.uLightColor,hex($('#lightColor').value)); gl.uniform3fv(U.uBg,hex($('#bgColor').value));
-  gl.uniform1f(U.uIntensity,P.intensity); gl.uniform1f(U.uAmbient,P.ambient); gl.uniform1f(U.uDepthScale,P.depth);
+  gl.uniform1f(U.uIntensity,P.intensity*(mood?mood.k:1)*flick); gl.uniform1f(U.uAmbient,P.ambient); gl.uniform1f(U.uDepthScale,P.depth);
   gl.uniform1f(U.uSpec,P.spec); gl.uniform1f(U.uSoft,P.soft); gl.uniform1f(U.uShadow,P.shadow);
   gl.uniform1f(U.uFalloff,P.falloff); gl.uniform1f(U.uGlossBias,P.glossBias);
   gl.uniform1i(U.uView,holdOriginal?5:view);
@@ -399,11 +730,17 @@ function draw(){
 }
 
 function frame(t){
-  if(!light.inside&&!light.pinned&&t-light.idle>600){
-    const s=t*.00035; light.tx=.5+.42*Math.cos(s); light.ty=.52+.36*Math.sin(s*1.37);
+  if(!light.inside&&t-light.idle>600){
+    const s=t*.00035;
+    if(!light.pinned){ light.tx=.5+.42*Math.cos(s); light.ty=.52+.36*Math.sin(s*1.37); }
+    cam.tx=.8*Math.sin(s*.9); cam.ty=.5*Math.sin(s*1.6);
   }
   const dx=light.tx-light.x, dy=light.ty-light.y;
   if(Math.abs(dx)+Math.abs(dy)>1e-4){ light.x+=dx*.22; light.y+=dy*.22; dirty=true; }
+  const cx=cam.tx-cam.x, cy=cam.ty-cam.y;
+  if(Math.abs(cx)+Math.abs(cy)>1e-4){ cam.x+=cx*.08; cam.y+=cy*.08; dirty=true; }
+  const ca=(cam.on?1:0)-cam.amt; if(Math.abs(ca)>1e-3){ cam.amt+=ca*.12; dirty=true; }
+  if(mood&&mood.flicker){ flick=.82+.1*Math.sin(t*.011)+.06*Math.sin(t*.029+1.3)+.05*Math.sin(t*.053+.4); dirty=true; } else flick=1;
   const r=canvas.getBoundingClientRect(), sr=stage.getBoundingClientRect();
   bulb.style.left=(r.left-sr.left+light.x*r.width)+'px'; bulb.style.top=(r.top-sr.top+(1-light.y)*r.height)+'px';
   const k=Math.max(.5,Math.min(1.6,.35/P.height+.4)); bulb.style.transform=`scale(${k})`;
@@ -417,10 +754,11 @@ $('#saveBtn').addEventListener('click',()=>{
   canvas.width=Math.round(state.w*k); canvas.height=Math.round(state.h*k); draw();
   canvas.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='relit.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); },'image/png');
   canvas.width=cw; canvas.height=ch; dirty=true;
+  toast('💾 Saved relit.png',1800);
 });
 
-/* ---------- demo: a procedural macro pad ---------- */
-function buildDemo(){
+/* ---------- demo: a procedural gadget ---------- */
+function makeGadget(){
   const W=1600,H=1000,N=W*H;
   const hf=new Float32Array(N), gs=new Uint8ClampedArray(N*4), ab=new Uint8ClampedArray(N*4);
   const ss=(a,b,x)=>{ x=(x-a)/(b-a); x=x<0?0:x>1?1:x; return x*x*(3-2*x); };
@@ -487,52 +825,15 @@ function buildDemo(){
     nn[i*4]=(nx/len*.5+.5)*255; nn[i*4+1]=(ny/len*.5+.5)*255; nn[i*4+2]=(1/len*.5+.5)*255; nn[i*4+3]=255;
   }
   cN.getContext('2d').putImageData(new ImageData(nn,W,H),0,0);
-  for(const [k] of SLOTS) clearSlot(k);
-  upload('base',cA,W,H,smallThumb(cA),'demo');
-  upload('normal',cN,W,H,smallThumb(cN),'demo');
-  upload('depth',cD,W,H,smallThumb(cD),'demo');
-  upload('gloss',cG,W,H,smallThumb(cG),'demo');
-  $('#flipGreen').checked=$('#flipRed').checked=$('#invDepth').checked=$('#invGloss').checked=false;
-  for(const [k,v] of Object.entries(DEFAULTS)) setParam(k,v);
-  fromDemo=true; refresh();
-}
-$('#demoBtn').addEventListener('click',buildDemo);
-
-/* ---------- photo examples (maps made with an image model) ---------- */
-const EXAMPLES={
-  cave:{dir:'examples/cave/',files:{base:'render.jpg',normal:'normal.jpg',depth:'depth.jpg',gloss:'gloss.jpg'},
-    flips:{flipGreen:false,flipRed:true,invDepth:false,invGloss:false},
-    params:{height:.7,intensity:4,falloff:.9,ambient:.3,depth:.3,spec:.4,glossBias:-.12,shadow:.8,soft:.15}},
-};
-async function loadExample(name){
-  const ex=EXAMPLES[name];
-  const loaded=await Promise.all(Object.entries(ex.files).map(async([k,f])=>[k,await readUrl(ex.dir+f)]));
-  for(const [k] of SLOTS) clearSlot(k);
-  for(const [k,im] of loaded) upload(k,im.src,im.w,im.h,im.url,ex.files[k]);
-  for(const [id,v] of Object.entries(ex.flips)) $('#'+id).checked=v;
-  for(const [k,v] of Object.entries(ex.params)) setParam(k,v);
-  fromDemo=true; refresh();
-}
-$('#caveBtn').addEventListener('click',()=>loadExample('cave').catch(e=>{ console.error(e); setNote('Could not load the cave example (open the page from a web server, not as a file).',true); }));
-
-/* ---------- prompts ---------- */
-const PROMPTS=[
- ['Normal map','Convert this image into a tangent-space surface normal map with the exact same framing, scale and pixel alignment. Use standard OpenGL normal-map colours: surfaces facing the camera are #8080FF, red increases on surfaces facing right, green increases on surfaces facing up. Encode only surface direction: no lighting, shadows, reflections, colour or texture from the original.'],
- ['Depth map','Convert this image into a grayscale depth map with the exact same framing, scale and pixel alignment. Pure white is the point nearest the camera and pure black is the farthest background. Use smooth, continuous gradients that follow the 3D shape. No lighting, shadows, colour or surface texture.'],
- ['Gloss map','Convert this image into a grayscale glossiness map with the exact same framing, scale and pixel alignment. White means mirror-shiny (polished metal, glass, gloss plastic), mid-grey means satin, black means fully matte (rubber, fabric, raw paper). Use one flat value per material. No lighting, shadows or reflections.'],
- ['Albedo (optional)','Re-render this image with the exact same framing, scale and pixel alignment, but with perfectly flat, even, shadowless lighting so only the true surface colours remain. Remove all shadows, highlights, reflections and shading.'],
-];
-for(const [t,p] of PROMPTS){
-  const d=document.createElement('div'); d.className='prompt';
-  d.innerHTML=`<b>${t}</b><p></p><button class="btn">Copy</button>`;
-  d.querySelector('p').textContent=p;
-  const b=d.querySelector('button');
-  b.addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(p); b.textContent='Copied'; }catch{ b.textContent='Select the text'; } setTimeout(()=>b.textContent='Copy',1400); });
-  $('#prompts').append(d);
+  return {set:{base:{src:cA,w:W,h:H},normal:{src:cN,w:W,h:H},depth:{src:cD,w:W,h:H},gloss:{src:cG,w:W,h:H}},thumb:smallThumb(cA)};
 }
 
-buildDemo();
-if(location.protocol.startsWith('http')) loadExample('cave').catch(e=>console.warn('Cave example unavailable',e));
+/* ---------- start ---------- */
+gadget=makeGadget();
+SCENES.gadget.btn.querySelector('.ico').style.backgroundImage=`url(${gadget.thumb})`;
+afterUserChange();
+selectScene('gadget');
+if(location.protocol.startsWith('http')) selectScene('cave');
 requestAnimationFrame(frame);
 })();
 </script>
