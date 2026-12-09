@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relight</title>
+<style>
+:root{--bg:#0d0e10;--panel:#15171a;--line:#24272c;--text:#e9e6e0;--dim:#8a8d93;--accent:#ffb454}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:grid;grid-template-columns:1fr 310px;height:100vh;overflow:hidden}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden;cursor:none;touch-action:none}
+#c{position:absolute;border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+#bulb{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0 25%,rgba(255,220,170,.55) 40%,rgba(255,200,140,0) 70%);mix-blend-mode:screen}
+#bulb.pinned{box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
+#hint{position:absolute;left:16px;bottom:12px;color:var(--dim);font-size:12px;pointer-events:none}
+#drop{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,14,16,.85);
+  border:2px dashed var(--accent);font-size:18px;z-index:5;pointer-events:none}
+body.dragging #drop{display:flex}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:18px 18px 40px}
+h1{font-size:15px;margin:0 0 2px;letter-spacing:.02em}
+.sub{color:var(--dim);margin:0 0 16px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:22px 0 10px;font-weight:600}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.slot{position:relative;aspect-ratio:1;border:1px dashed #3a3e45;border-radius:6px;background:#0f1012 center/cover no-repeat;
+  cursor:pointer;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.slot.has{border-style:solid;border-color:#3a3e45}
+.slot.warn{border-color:#e0703a}
+.slot span{font-size:10px;width:100%;text-align:center;padding:2px 0;background:rgba(0,0,0,.6)}
+.slot .x{position:absolute;top:2px;right:3px;font-size:12px;line-height:1;color:#fff;background:rgba(0,0,0,.6);border-radius:3px;padding:1px 4px;display:none}
+.slot.has .x{display:block}
+.note{color:var(--dim);font-size:11.5px;margin:8px 0 0}
+.note.warn{color:#f0915c}
+.row{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:8px;margin:7px 0}
+.row label{color:#c9c6c0}
+.row output{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=color]{width:100%;height:24px;border:1px solid var(--line);background:none;border-radius:4px;padding:0}
+.checks label{display:flex;gap:8px;align-items:center;margin:6px 0;color:#c9c6c0}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button,.btn{background:#1d2024;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#1a1205;border-color:var(--accent)}
+.btn:hover,.seg button:hover{border-color:#4a4f57}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+details{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px}
+summary{cursor:pointer;color:#c9c6c0}
+.prompt{margin:10px 0}
+.prompt b{font-size:12px}
+.prompt p{color:var(--dim);font-size:11.5px;margin:4px 0 6px;user-select:text}
+#err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#f0915c;padding:40px;text-align:center}
+@media (max-width:760px){body{grid-template-columns:1fr;grid-template-rows:58vh 1fr}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="bulb"></div>
+  <div id="hint">Move to light · click to pin · scroll for height · hold Space for original</div>
+  <div id="drop">Drop render + maps (named *normal*, *depth*, *gloss* are auto-sorted)</div>
+  <div id="err"></div>
+</div>
+<aside>
+  <h1>Relight</h1>
+  <p class="sub">Your cursor is the light.</p>
+
+  <h2>Images</h2>
+  <div class="slots" id="slots"></div>
+  <p class="note" id="slotNote">Drop files anywhere, or click a slot. Showing the built-in demo.</p>
+  <div class="btns" style="margin-top:10px">
+    <button class="btn" id="demoBtn">Load demo</button>
+    <button class="btn" id="saveBtn">Save PNG</button>
+  </div>
+
+  <h2>View</h2>
+  <div class="seg" id="view">
+    <button data-v="0" class="on">Lit</button><button data-v="4">Light only</button><button data-v="1">Normal</button>
+    <button data-v="2">Depth</button><button data-v="3">Gloss</button><button data-v="5">Original</button>
+  </div>
+
+  <h2>Light</h2>
+  <div id="lightCtl"></div>
+  <div class="row"><label>Colour</label><input type="color" id="lightColor" value="#fff0da"><span></span></div>
+
+  <h2>Surface</h2>
+  <div id="surfCtl"></div>
+  <div class="checks">
+    <label><input type="checkbox" id="flipGreen"> Flip normal green (DirectX map)</label>
+    <label><input type="checkbox" id="invDepth"> Invert depth (black = near)</label>
+    <label><input type="checkbox" id="invGloss"> Invert gloss (it's a roughness map)</label>
+  </div>
+
+  <h2>Shadow</h2>
+  <div id="shadowCtl"></div>
+  <div class="row"><label>Backdrop</label><input type="color" id="bgColor" value="#2a2622"><span></span></div>
+
+  <h2>Map prompts</h2>
+  <details>
+    <summary>Prompts for making the maps</summary>
+    <p class="note">One image edit per map on your render, at the highest resolution you can get. Keep every map pixel-aligned with the render.</p>
+    <div id="prompts"></div>
+  </details>
+</aside>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), canvas = $('#c'), bulb = $('#bulb');
+const gl = canvas.getContext('webgl2', {antialias:false, premultipliedAlpha:false, alpha:false});
+if (!gl) { const e=$('#err'); e.style.display='flex'; e.textContent='This browser has no WebGL2, so the relighter cannot run.'; return; }
+
+/* ---------- shaders ---------- */
+const VS = `#version 300 es
+out vec2 vUv;
+void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2)*2.0-1.0; vUv=p*0.5+0.5; gl_Position=vec4(p,0,1); }`;
+
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uBase,uAlbedo,uNormal,uDepth,uGloss;
+uniform bool uHasAlbedo,uHasNormal,uHasDepth,uHasGloss,uFlipGreen,uInvDepth,uInvGloss;
+uniform vec2 uTexel; uniform float uAspect;
+uniform vec3 uLight,uLightColor,uBg;
+uniform float uIntensity,uAmbient,uDepthScale,uSpec,uSoft,uShadow,uFalloff,uGlossBias;
+uniform int uView;
+
+float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float depthAt(vec2 uv){ float d=textureLod(uDepth,uv,0.0).r; return uInvDepth?1.0-d:d; }
+vec3 toLin(vec3 c){ return pow(c,vec3(2.2)); }
+
+vec3 normalAt(vec2 uv){
+  if(uHasNormal){
+    vec3 n=texture(uNormal,uv).rgb*2.0-1.0;
+    if(uFlipGreen) n.y=-n.y;
+    return normalize(n);
+  }
+  if(uHasDepth){
+    vec2 t=uTexel*1.5;
+    float l=depthAt(uv-vec2(t.x,0)), r=depthAt(uv+vec2(t.x,0));
+    float b=depthAt(uv-vec2(0,t.y)), u=depthAt(uv+vec2(0,t.y));
+    return normalize(vec3(-(r-l)*uDepthScale/(2.0*t.x*uAspect), -(u-b)*uDepthScale/(2.0*t.y), 1.0));
+  }
+  return vec3(0,0,1);
+}
+
+float shadowAt(vec3 P){
+  if(!uHasDepth || uShadow<=0.0) return 1.0;
+  vec3 D=uLight-P;
+  float tMax=1.0;
+  if(D.z>1e-4) tMax=min(1.0,(uDepthScale-P.z)/D.z);
+  if(tMax<=0.0) return 1.0;
+  float j=hash(gl_FragCoord.xy), s=1.0, bias=uDepthScale*0.012;
+  const int N=56;
+  for(int i=1;i<=N;i++){
+    float t=(float(i)-j)/float(N)*tMax;
+    vec3 Q=P+D*t;
+    vec2 uv=vec2(Q.x/uAspect,Q.y);
+    if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0) break;
+    float h=depthAt(uv)*uDepthScale-Q.z-bias;
+    if(h>0.0){
+      float dist=length(Q.xy-P.xy);
+      s=min(s,1.0-clamp(h/(uSoft*dist+1e-4),0.0,1.0));
+      if(s<=0.0) break;
+    }
+  }
+  return mix(1.0,s,uShadow);
+}
+
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+
+void main(){
+  vec2 uv=vUv;
+  vec4 b=texture(uBase,uv);
+  if(uView==5){ o=vec4(mix(uBg,b.rgb,b.a),1); return; }
+  vec3 alb=uHasAlbedo?texture(uAlbedo,uv).rgb:b.rgb;
+  alb=toLin(mix(uBg,alb,b.a));
+  float d=uHasDepth?depthAt(uv):0.0;
+  float g=uHasGloss?texture(uGloss,uv).r:0.3;
+  if(uInvGloss) g=1.0-g;
+  g=clamp(g+uGlossBias,0.0,1.0);
+  vec3 N=normalAt(uv);
+  if(uView==1){ o=vec4(N*0.5+0.5,1); return; }
+  if(uView==2){ o=vec4(vec3(d),1); return; }
+  if(uView==3){ o=vec4(vec3(g),1); return; }
+
+  vec3 P=vec3(uv.x*uAspect,uv.y,d*uDepthScale);
+  vec3 Lv=uLight-P; float dist=length(Lv); vec3 L=Lv/dist;
+  float att=1.0/(1.0+uFalloff*dist*dist);
+  float ndl=max(dot(N,L),0.0);
+  float sh=ndl>0.0?shadowAt(P):0.0;
+  vec3 H=normalize(L+vec3(0,0,1));
+  float shin=exp2(mix(2.0,11.0,g));
+  float spec=pow(max(dot(N,H),0.0),shin)*(shin+8.0)/25.13*mix(0.03,0.9,g*g)*ndl;
+  vec3 light=toLin(uLightColor)*uIntensity*att*sh;
+  if(uView==4) alb=vec3(0.6);
+  vec3 col=alb*(uAmbient+light*ndl)+light*spec*uSpec;
+  o=vec4(pow(aces(col),vec3(1.0/2.2)),1);
+}`;
+
+function sh(type, src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS)); gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
+const U={}; const nU=gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);
+for(let i=0;i<nU;i++){ const n=gl.getActiveUniform(prog,i).name; U[n]=gl.getUniformLocation(prog,n); }
+
+/* ---------- textures / slots ---------- */
+const SLOTS=[['base','Render'],['normal','Normal'],['depth','Depth'],['gloss','Gloss'],['albedo','Albedo']];
+const unit={base:0,albedo:1,normal:2,depth:3,gloss:4};
+const uName={base:'uBase',albedo:'uAlbedo',normal:'uNormal',depth:'uDepth',gloss:'uGloss'};
+const slots={}; let fromDemo=false;
+const blank=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,blank);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,255,255]));
+
+const slotBox=$('#slots');
+for(const [key,label] of SLOTS){
+  const el=document.createElement('div'); el.className='slot'; el.title=`Click to load the ${label.toLowerCase()} image`;
+  el.innerHTML=`<span>${label}</span><div class="x" title="Remove">×</div>`;
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.hidden=true;
+  el.append(inp);
+  el.addEventListener('click',e=>{ if(e.target.classList.contains('x')){ clearSlot(key); refresh(); e.stopPropagation(); return; } inp.click(); });
+  inp.addEventListener('change',()=>{ if(inp.files[0]) loadFiles([inp.files[0]],key); inp.value=''; });
+  slots[key]={el,tex:null,has:false,w:0,h:0,name:''};
+  slotBox.append(el);
+}
+
+function upload(key, src, w, h, thumb, name){
+  const s=slots[key];
+  if(!s.tex) s.tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,s.tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,src);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  Object.assign(s,{has:true,w,h,name});
+  s.el.style.backgroundImage=`url("${thumb}")`;
+}
+function clearSlot(key){
+  const s=slots[key]; s.has=false; s.name=''; s.el.style.backgroundImage='';
+  if(key==='base'){ fromDemo=false; }
+}
+function smallThumb(c){ const t=document.createElement('canvas'), k=120/Math.max(c.width,c.height);
+  t.width=Math.round(c.width*k); t.height=Math.round(c.height*k); t.getContext('2d').drawImage(c,0,0,t.width,t.height); return t.toDataURL('image/jpeg',.8); }
+
+function guessSlot(name){
+  const n=name.toLowerCase();
+  if(/norm|nrm/.test(n)) return 'normal';
+  if(/depth|height|disp/.test(n)) return 'depth';
+  if(/gloss|rough|spec|shin|smooth/.test(n)) return 'gloss';
+  if(/albedo|diffuse|flat|unlit|base.?colou?r/.test(n)) return 'albedo';
+  return null;
+}
+
+async function readImage(file){
+  const url=URL.createObjectURL(file);
+  const img=new Image(); img.src=url; await img.decode();
+  let src=img, w=img.naturalWidth, h=img.naturalHeight;
+  const max=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  if(Math.max(w,h)>max){ const k=max/Math.max(w,h); w=Math.round(w*k); h=Math.round(h*k);
+    const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); src=c; }
+  return {src,w,h,url};
+}
+
+async function loadFiles(files, forced){
+  files=[...files].filter(f=>f.type.startsWith('image/'));
+  if(!files.length) return;
+  const plan=[];
+  if(forced) plan.push([files[0],forced]);
+  else {
+    const taken=new Set(), rest=[];
+    for(const f of files){ const k=guessSlot(f.name); if(k&&!taken.has(k)){ plan.push([f,k]); taken.add(k);} else rest.push(f); }
+    for(const f of rest){
+      const k=['base','normal','depth','gloss','albedo'].find(k=>!taken.has(k)&&(files.length>1||k==='base'));
+      if(k){ plan.push([f,k]); taken.add(k); }
+    }
+  }
+  // A new render replaces the demo set entirely.
+  if(fromDemo && plan.some(([,k])=>k==='base')){ for(const [k] of SLOTS) clearSlot(k); fromDemo=false; }
+  for(const [f,k] of plan){
+    try{
+      const im=await readImage(f);
+      upload(k,im.src,im.w,im.h,im.url,f.name);
+      if(k==='gloss' && /rough/i.test(f.name)){ $('#invGloss').checked=true; }
+    }catch(e){ console.error(e); setNote(`Could not read ${f.name}.`,true); return; }
+  }
+  if(!slots.base.has){
+    // Maps without a render yet: use the first loaded map's size so it still shows.
+    const any=Object.values(slots).find(s=>s.has); if(any){ state.w=any.w; state.h=any.h; }
+  }
+  refresh();
+}
+
+function setNote(t,warn){ const n=$('#slotNote'); n.textContent=t; n.className='note'+(warn?' warn':''); }
+
+function refresh(){
+  if(slots.base.has){ state.w=slots.base.w; state.h=slots.base.h; }
+  const ar=state.w/state.h, warns=[];
+  for(const [k,label] of SLOTS){
+    const s=slots[k]; s.el.classList.toggle('has',s.has);
+    const bad=s.has&&k!=='base'&&Math.abs(s.w/s.h-ar)>0.02;
+    s.el.classList.toggle('warn',bad); if(bad) warns.push(label);
+  }
+  if(fromDemo) setNote('Showing the built-in demo. Drop your render and maps to replace it.');
+  else if(!slots.base.has) setNote('Add your render to the first slot.',true);
+  else if(warns.length) setNote(`${warns.join(', ')} ${warns.length>1?'have':'has'} a different shape from the render, so it won't line up.`,true);
+  else if(!slots.normal.has&&!slots.depth.has) setNote('Add a normal or depth map to get real shading. With only the render, the light just brightens a patch.',true);
+  else if(!slots.depth.has) setNote('Add a depth map to get moving shadows.');
+  else if(!slots.normal.has) setNote('No normal map, so normals are worked out from depth. A real normal map gives crisper detail.');
+  else setNote('All set. '+(slots.gloss.has?'':'A gloss map would let shiny parts shine.'));
+  layout();
+}
+
+/* ---------- controls ---------- */
+const P={height:.45,intensity:1.7,falloff:.5,ambient:.1,depth:.12,spec:1,glossBias:0,shadow:.85,soft:.12};
+const defs={
+  lightCtl:[['height','Height',.03,1.5,.01],['intensity','Intensity',0,5,.05],['falloff','Falloff',0,6,.05],['ambient','Ambient',0,1,.01]],
+  surfCtl:[['depth','Depth',0,.5,.005],['spec','Specular',0,3,.05],['glossBias','Gloss shift',-.5,.5,.01]],
+  shadowCtl:[['shadow','Strength',0,1,.01],['soft','Softness',.01,1,.01]],
+};
+const ranges={};
+for(const [box,list] of Object.entries(defs)) for(const [k,label,min,max,step] of list){
+  const row=document.createElement('div'); row.className='row';
+  row.innerHTML=`<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${P[k]}"><output></output>`;
+  const r=row.querySelector('input'), out=row.querySelector('output');
+  const show=()=>out.textContent=(+r.value).toFixed(2);
+  r.addEventListener('input',()=>{ P[k]=+r.value; show(); dirty=true; }); show();
+  ranges[k]={r,show}; $('#'+box).append(row);
+}
+function setParam(k,v){ P[k]=v; ranges[k].r.value=v; ranges[k].show(); dirty=true; }
+for(const id of ['flipGreen','invDepth','invGloss','lightColor','bgColor']) $('#'+id).addEventListener('input',()=>dirty=true);
+let view=0;
+$('#view').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
+  view=+b.dataset.v; for(const x of $('#view').children) x.classList.toggle('on',x===b); dirty=true; });
+
+const hex=v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/255);
+
+/* ---------- light / pointer ---------- */
+const state={w:1600,h:1000};
+const light={x:.62,y:.62,tx:.62,ty:.62,pinned:false,inside:false,idle:0};
+let dirty=true, holdOriginal=false;
+
+function uvFromEvent(e){ const r=canvas.getBoundingClientRect();
+  return [Math.min(1.4,Math.max(-.4,(e.clientX-r.left)/r.width)), Math.min(1.4,Math.max(-.4,1-(e.clientY-r.top)/r.height))]; }
+stage.addEventListener('pointermove',e=>{ light.inside=true; if(light.pinned) return; [light.tx,light.ty]=uvFromEvent(e); });
+stage.addEventListener('pointerleave',()=>{ light.inside=false; light.idle=performance.now(); });
+stage.addEventListener('pointerdown',e=>{ light.pinned=!light.pinned; [light.tx,light.ty]=uvFromEvent(e); bulb.classList.toggle('pinned',light.pinned); });
+stage.addEventListener('wheel',e=>{ e.preventDefault(); setParam('height',Math.min(1.5,Math.max(.03,P.height*Math.exp(-e.deltaY*.0012)))); },{passive:false});
+addEventListener('keydown',e=>{ if(e.code==='Space'&&!e.repeat&&e.target===document.body){ e.preventDefault(); holdOriginal=true; dirty=true; } });
+addEventListener('keyup',e=>{ if(e.code==='Space'){ holdOriginal=false; dirty=true; } });
+
+/* drag and drop */
+let dragDepth=0;
+addEventListener('dragenter',e=>{ e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragleave',()=>{ if(--dragDepth<=0){ dragDepth=0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{ e.preventDefault(); dragDepth=0; document.body.classList.remove('dragging'); loadFiles(e.dataTransfer.files); });
+addEventListener('paste',e=>{ const f=[...e.clipboardData.files]; if(f.length) loadFiles(f); });
+
+/* ---------- layout / render ---------- */
+function layout(){
+  const r=stage.getBoundingClientRect(), pad=Math.min(40,r.width*.05);
+  const aw=r.width-pad*2, ah=r.height-pad*2, ar=state.w/state.h;
+  let w=aw, h=aw/ar; if(h>ah){ h=ah; w=ah*ar; }
+  Object.assign(canvas.style,{width:w+'px',height:h+'px',left:(r.width-w)/2+'px',top:(r.height-h)/2+'px'});
+  const dpr=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.max(1,Math.round(Math.min(w*dpr,state.w))); canvas.height=Math.max(1,Math.round(canvas.width/ar));
+  dirty=true;
+}
+addEventListener('resize',layout);
+
+function draw(){
+  gl.viewport(0,0,canvas.width,canvas.height);
+  const ar=state.w/state.h;
+  for(const k in unit){ gl.activeTexture(gl.TEXTURE0+unit[k]); gl.bindTexture(gl.TEXTURE_2D,slots[k].has?slots[k].tex:blank); gl.uniform1i(U[uName[k]],unit[k]); }
+  gl.uniform1i(U.uHasAlbedo,slots.albedo.has); gl.uniform1i(U.uHasNormal,slots.normal.has);
+  gl.uniform1i(U.uHasDepth,slots.depth.has); gl.uniform1i(U.uHasGloss,slots.gloss.has);
+  gl.uniform1i(U.uFlipGreen,$('#flipGreen').checked); gl.uniform1i(U.uInvDepth,$('#invDepth').checked); gl.uniform1i(U.uInvGloss,$('#invGloss').checked);
+  const ds=slots.depth.has?slots.depth:slots.base;
+  gl.uniform2f(U.uTexel,1/Math.max(1,ds.w||state.w),1/Math.max(1,ds.h||state.h));
+  gl.uniform1f(U.uAspect,ar);
+  gl.uniform3f(U.uLight,light.x*ar,light.y,P.height);
+  gl.uniform3fv(U.uLightColor,hex($('#lightColor').value)); gl.uniform3fv(U.uBg,hex($('#bgColor').value));
+  gl.uniform1f(U.uIntensity,P.intensity); gl.uniform1f(U.uAmbient,P.ambient); gl.uniform1f(U.uDepthScale,P.depth);
+  gl.uniform1f(U.uSpec,P.spec); gl.uniform1f(U.uSoft,P.soft); gl.uniform1f(U.uShadow,P.shadow);
+  gl.uniform1f(U.uFalloff,P.falloff); gl.uniform1f(U.uGlossBias,P.glossBias);
+  gl.uniform1i(U.uView,holdOriginal?5:view);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+function frame(t){
+  if(!light.inside&&!light.pinned&&t-light.idle>600){
+    const s=t*.00035; light.tx=.5+.42*Math.cos(s); light.ty=.52+.36*Math.sin(s*1.37);
+  }
+  const dx=light.tx-light.x, dy=light.ty-light.y;
+  if(Math.abs(dx)+Math.abs(dy)>1e-4){ light.x+=dx*.22; light.y+=dy*.22; dirty=true; }
+  const r=canvas.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+  bulb.style.left=(r.left-sr.left+light.x*r.width)+'px'; bulb.style.top=(r.top-sr.top+(1-light.y)*r.height)+'px';
+  const k=Math.max(.5,Math.min(1.6,.35/P.height+.4)); bulb.style.transform=`scale(${k})`;
+  if(dirty){ draw(); dirty=false; }
+  requestAnimationFrame(frame);
+}
+
+$('#saveBtn').addEventListener('click',()=>{
+  const cw=canvas.width,ch=canvas.height, max=Math.min(4096,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  const k=Math.min(1,max/Math.max(state.w,state.h));
+  canvas.width=Math.round(state.w*k); canvas.height=Math.round(state.h*k); draw();
+  canvas.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='relit.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); },'image/png');
+  canvas.width=cw; canvas.height=ch; dirty=true;
+});
+
+/* ---------- demo: a procedural macro pad ---------- */
+function buildDemo(){
+  const W=1600,H=1000,N=W*H;
+  const hf=new Float32Array(N), gs=new Uint8ClampedArray(N*4), ab=new Uint8ClampedArray(N*4);
+  const ss=(a,b,x)=>{ x=(x-a)/(b-a); x=x<0?0:x>1?1:x; return x*x*(3-2*x); };
+  const sdRR=(px,py,cx,cy,hx,hy,r)=>{ const qx=Math.abs(px-cx)-hx+r, qy=Math.abs(py-cy)-hy+r;
+    return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-r; };
+  const BODY=.30, KEY=.24, KNOB=.46, HMAX=.80;
+  const keys=[]; for(let r=0;r<3;r++) for(let c=0;c<3;c++) keys.push([395+c*174,326+r*174,r===2&&c===2]);
+  const kx=1098, ky=500, R=165, ia=-2.25, idx=Math.cos(ia), idy=Math.sin(ia);
+  const screws=[[290,220],[1310,220],[290,780],[1310,780]];
+  const rowN=new Float32Array(H); for(let y=0;y<H;y++) rowN[y]=(Math.random()-.5)*7;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=y*W+x; let h=0, g=.16, n=(Math.random()-.5)*7, cr=46+n, cg=41+n, cb=37+n;
+    const db=sdRR(x,y,800,500,560,330,70);
+    if(db<0){
+      h=BODY*ss(0,26,-db); g=.5; const v=rowN[y]+(Math.random()-.5)*3; cr=190+v; cg=186+v; cb=178+v;
+      for(const [sx,sy] of screws){ const rs=Math.hypot(x-sx,y-sy);
+        if(rs<15){ h-=.03*ss(0,3,15-rs); if(Math.abs((x-sx)-(y-sy))<2.3&&rs<11) h-=.012; cr=cg=cb=140; g=.8; } }
+      const rk=Math.hypot(x-kx,y-ky);
+      if(rk>=R&&rk<R+13){ h=BODY-.03*ss(0,3,Math.min(rk-R,R+13-rk)); cr*=.55; cg*=.55; cb*=.55; }
+      const rl=Math.hypot(x-1312,y-330);
+      if(rl<7){ h=BODY+.02*Math.sqrt(1-(rl/7)**2); cr=110; cg=235; cb=150; g=.9; }
+    }
+    for(const [cx,cy,acc] of keys){
+      const dk=sdRR(x,y,cx,cy,75,75,24); if(dk>=0) continue;
+      const rr=Math.min(1,Math.hypot(x-cx,y-cy)/82);
+      const kh=BODY+KEY*ss(0,30,-dk)-.022*(1-rr*rr)*ss(16,40,-dk);
+      if(kh>h){ h=kh; if(acc){ cr=232; cg=112; cb=56; g=.4; } else { cr=236; cg=230; cb=218; g=.32; } }
+    }
+    const dx=x-kx, dy=y-ky, rk=Math.hypot(dx,dy);
+    if(rk<R){
+      let kh=BODY+KNOB*ss(0,5,R-rk)-.05*ss(R-38,R-12,rk); cr=66; cg=69; cb=75; g=.93;
+      if(rk>R-12){ kh+=.010*Math.cos(Math.atan2(dy,dx)*96); g=.7; cr=58; cg=60; cb=66; }
+      else if(rk<R-38) kh+=.0016*Math.sin(rk*1.15);
+      const along=dx*idx+dy*idy, perp=Math.abs(dx*idy-dy*idx);
+      if(along>34&&along<R-48&&perp<4.5){ kh-=.018; cr=232; cg=228; cb=218; g=.35; }
+      h=kh;
+    }
+    hf[i]=h;
+    const d=Math.min(1,h/HMAX)*255, gv=g*255;
+    gs[i*4]=gs[i*4+1]=gs[i*4+2]=gv; gs[i*4+3]=255;
+    ab[i*4]=cr; ab[i*4+1]=cg; ab[i*4+2]=cb; ab[i*4+3]=255;
+  }
+  const mk=()=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; return c; };
+  const cA=mk(), cN=mk(), cD=mk(), cG=mk();
+  // albedo + printed legends
+  const xa=cA.getContext('2d'); xa.putImageData(new ImageData(ab,W,H),0,0);
+  xa.font='600 22px ui-sans-serif,system-ui,sans-serif'; xa.textBaseline='top';
+  const labels=['F1','F2','F3','F4','F5','F6','F7','F8','GO'];
+  keys.forEach(([cx,cy,acc],j)=>{ xa.fillStyle=acc?'rgba(255,240,225,.9)':'rgba(90,84,76,.85)';
+    if(acc){ xa.textAlign='center'; xa.textBaseline='middle'; xa.fillText(labels[j],cx,cy); xa.textAlign='left'; xa.textBaseline='top'; }
+    else xa.fillText(labels[j],cx-48,cy-46); });
+  xa.font='600 15px ui-sans-serif,system-ui,sans-serif'; xa.fillStyle='rgba(110,104,96,.9)'; xa.textAlign='right';
+  xa.fillText('RELIGHT · 09',1318,770);
+  // depth + gloss
+  const dd=new Uint8ClampedArray(N*4);
+  for(let i=0;i<N;i++){ const v=Math.min(1,hf[i]/HMAX)*255; dd[i*4]=dd[i*4+1]=dd[i*4+2]=v; dd[i*4+3]=255; }
+  cD.getContext('2d').putImageData(new ImageData(dd,W,H),0,0);
+  cG.getContext('2d').putImageData(new ImageData(gs,W,H),0,0);
+  // normals from the float height field (matches default depth strength)
+  const zs=(.12/HMAX)*H*.5, nn=new Uint8ClampedArray(N*4);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=y*W+x, l=hf[y*W+Math.max(0,x-1)], r=hf[y*W+Math.min(W-1,x+1)], u=hf[Math.max(0,y-1)*W+x], dn=hf[Math.min(H-1,y+1)*W+x];
+    let nx=-(r-l)*zs, ny=(dn-u)*zs; const len=Math.hypot(nx,ny,1);
+    nn[i*4]=(nx/len*.5+.5)*255; nn[i*4+1]=(ny/len*.5+.5)*255; nn[i*4+2]=(1/len*.5+.5)*255; nn[i*4+3]=255;
+  }
+  cN.getContext('2d').putImageData(new ImageData(nn,W,H),0,0);
+  for(const [k] of SLOTS) clearSlot(k);
+  upload('base',cA,W,H,smallThumb(cA),'demo');
+  upload('normal',cN,W,H,smallThumb(cN),'demo');
+  upload('depth',cD,W,H,smallThumb(cD),'demo');
+  upload('gloss',cG,W,H,smallThumb(cG),'demo');
+  $('#flipGreen').checked=$('#invDepth').checked=$('#invGloss').checked=false;
+  setParam('depth',.12);
+  fromDemo=true; refresh();
+}
+$('#demoBtn').addEventListener('click',buildDemo);
+
+/* ---------- prompts ---------- */
+const PROMPTS=[
+ ['Normal map','Convert this image into a tangent-space surface normal map with the exact same framing, scale and pixel alignment. Use standard OpenGL normal-map colours: surfaces facing the camera are #8080FF, red increases on surfaces facing right, green increases on surfaces facing up. Encode only surface direction: no lighting, shadows, reflections, colour or texture from the original.'],
+ ['Depth map','Convert this image into a grayscale depth map with the exact same framing, scale and pixel alignment. Pure white is the point nearest the camera and pure black is the farthest background. Use smooth, continuous gradients that follow the 3D shape. No lighting, shadows, colour or surface texture.'],
+ ['Gloss map','Convert this image into a grayscale glossiness map with the exact same framing, scale and pixel alignment. White means mirror-shiny (polished metal, glass, gloss plastic), mid-grey means satin, black means fully matte (rubber, fabric, raw paper). Use one flat value per material. No lighting, shadows or reflections.'],
+ ['Albedo (optional)','Re-render this image with the exact same framing, scale and pixel alignment, but with perfectly flat, even, shadowless lighting so only the true surface colours remain. Remove all shadows, highlights, reflections and shading.'],
+];
+for(const [t,p] of PROMPTS){
+  const d=document.createElement('div'); d.className='prompt';
+  d.innerHTML=`<b>${t}</b><p></p><button class="btn">Copy</button>`;
+  d.querySelector('p').textContent=p;
+  const b=d.querySelector('button');
+  b.addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(p); b.textContent='Copied'; }catch{ b.textContent='Select the text'; } setTimeout(()=>b.textContent='Copy',1400); });
+  $('#prompts').append(d);
+}
+
+buildDemo();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
